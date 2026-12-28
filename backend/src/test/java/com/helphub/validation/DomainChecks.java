@@ -27,6 +27,9 @@ public final class DomainChecks {
         check(!VolunteerTaskWorkflow.administratorTransition("AVAILABLE","COMPLETED"), "no skipped task state");
         check(SigningKeys.keyBytes("").length == 32, "random signing key size");
         check(!java.util.Arrays.equals(SigningKeys.keyBytes(""),SigningKeys.keyBytes("")), "random key uniqueness");
+        check(VolunteerAvailability.isActive("ASSIGNED"), "assigned volunteer busy");
+        check(!VolunteerAvailability.isActive("COMPLETED"), "completed volunteer available");
+        check(!VolunteerAvailability.isActive(null), "missing task status");
         System.out.println("Passed " + checks + " domain checks.");
     }
 }

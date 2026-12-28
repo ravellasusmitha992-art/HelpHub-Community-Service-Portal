@@ -101,6 +101,18 @@ class VolunteerTaskControllerTest {
     }
 
     @Test
+    void volunteerWithActiveWorkCannotAcceptAnotherTask() {
+        VolunteerTask available = task("AVAILABLE", null);
+        when(tasks.findLockedById(8L)).thenReturn(Optional.of(available));
+        when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER")).thenReturn(Optional.of(volunteer));
+        when(tasks.existsByVolunteerEmailAndStatusIn(VOLUNTEER_EMAIL, List.of("ASSIGNED", "IN_PROGRESS"))).thenReturn(true);
+        var error = assertThrows(ResponseStatusException.class, () -> controller.accept(8L, principal(VOLUNTEER_EMAIL)));
+        assertEquals(409, error.getStatusCode().value());
+        assertNull(available.getVolunteerEmail());
+        verify(tasks, never()).save(any());
+    }
+
+    @Test
     void nonVolunteerCannotAcceptATask() {
         AppUser user = new AppUser();
         user.setEmail("user@example.test");
