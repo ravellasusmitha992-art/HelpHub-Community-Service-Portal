@@ -89,6 +89,26 @@ public class HelpRequestController {
         return saved;
     }
 
+    @PatchMapping("/{id}/cancel")
+    @Transactional
+    public HelpRequest cancel(@PathVariable Long id, Principal principal) {
+        AppUser actor = user(principal);
+        if (!"USER".equals(actor.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        HelpRequest request = requests.findLockedById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!actor.getEmail().equals(request.getRequesterEmail())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (!HelpRequestWorkflow.requesterCanCancel(request.getStatus(),
+                request.getManagedByNgoEmail(), request.getAssignedVolunteerEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only unassigned pending requests can be cancelled.");
+        }
+        request.setStatus("CANCELLED");
+        return requests.save(request);
+    }
+
     @PatchMapping("/{id}/status")
     @Transactional
     public HelpRequest status(
@@ -104,6 +124,9 @@ public class HelpRequestController {
         }
         HelpRequest request = requests.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if ("CANCELLED".equals(request.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cancelled requests cannot be reopened.");
+        }
         if ("NGO".equals(actor.getRole())) {
             if (request.getManagedByNgoEmail() != null
                     && !actor.getEmail().equals(request.getManagedByNgoEmail())) {
