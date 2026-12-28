@@ -4,6 +4,7 @@ import com.helphub.dto.NgoReport;
 import com.helphub.dto.NgoVolunteerSummary;
 import com.helphub.model.*;
 import com.helphub.repository.*;
+import com.helphub.validation.CampaignInput;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -129,10 +130,25 @@ public class NgoController {
     @PostMapping("/campaigns")
     public Campaign createCampaign(@RequestBody Campaign campaign, Principal principal) {
         AppUser ngo = requireNgo(principal);
-        validateCampaign(campaign);
-        campaign.setCreatedByNgoEmail(ngo.getEmail());
-        campaign.setStatus(initialCampaignStatus(campaign));
-        return campaigns.save(campaign);
+        if (campaign == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Campaign details are required.");
+        }
+        final CampaignInput input;
+        try {
+            input = CampaignInput.from(campaign.getTitle(),campaign.getDescription(),campaign.getLocation(),
+                    campaign.getStartDate(),campaign.getEndDate());
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage());
+        }
+        Campaign created = new Campaign();
+        created.setTitle(input.title());
+        created.setDescription(input.description());
+        created.setLocation(input.location());
+        created.setStartDate(input.startDate());
+        created.setEndDate(input.endDate());
+        created.setCreatedByNgoEmail(ngo.getEmail());
+        created.setStatus(initialCampaignStatus(created));
+        return campaigns.save(created);
     }
 
     @PatchMapping("/campaigns/{id}/status")
@@ -247,27 +263,6 @@ public class NgoController {
         task.setAssignedNgoEmail(ngo.getEmail());
         task.setAssignedAt(Instant.now());
         task.setStatus("ASSIGNED");
-    }
-
-    private void validateCampaign(Campaign campaign) {
-        if (campaign.getTitle() == null
-                || campaign.getTitle().isBlank()
-                || campaign.getTitle().length() > 150
-                || campaign.getDescription() == null
-                || campaign.getDescription().isBlank()
-                || campaign.getDescription().length() > 4000
-                || campaign.getLocation() == null
-                || campaign.getLocation().isBlank()
-                || campaign.getLocation().length() > 255
-                || campaign.getStartDate() == null
-                || campaign.getEndDate() == null
-                || campaign.getEndDate().isBefore(campaign.getStartDate())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Enter campaign details with a valid date range.");
-        }
-        campaign.setTitle(campaign.getTitle().trim());
-        campaign.setDescription(campaign.getDescription().trim());
-        campaign.setLocation(campaign.getLocation().trim());
     }
 
     private String initialCampaignStatus(Campaign campaign) {
