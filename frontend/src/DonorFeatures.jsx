@@ -97,7 +97,7 @@ export default function DonorFeatures({
               {schedule.status === 'ACTIVE' &&
                 <button disabled={donorLoading} onClick={() => changeRecurring(schedule.id, 'PAUSED')}>Pause</button>}
               {schedule.status === 'PAUSED' &&
-                <button disabled={donorLoading} onClick={() => changeRecurring(schedule.id, 'ACTIVE')}>Resume</button>}
+                <button disabled={donorLoading} title="Resume at the next future scheduled date; missed dates are skipped" onClick={() => changeRecurring(schedule.id, 'ACTIVE')}>Resume</button>}
               {schedule.status !== 'CANCELLED' &&
                 <button disabled={donorLoading} onClick={() => changeRecurring(schedule.id, 'CANCELLED')}>Cancel</button>}
             </div>
