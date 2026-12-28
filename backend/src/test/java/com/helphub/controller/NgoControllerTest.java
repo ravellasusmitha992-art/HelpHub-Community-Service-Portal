@@ -1,0 +1,147 @@
+package com.helphub.controller;
+
+import com.helphub.dto.NgoReport;
+import com.helphub.model.*;
+import com.helphub.repository.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.security.Principal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class NgoControllerTest {
+
+    private static final String NGO_EMAIL = "ngo@example.test";
+    private static final String VOLUNTEER_EMAIL = "volunteer@example.test";
+
+    @Mock
+    private AppUserRepository users;
+    @Mock
+    private HelpRequestRepository requests;
+    @Mock
+    private DonationRepository donations;
+    @Mock
+    private VolunteerTaskRepository tasks;
+    @Mock
+    private CampaignRepository campaigns;
+    @Mock
+    private NotificationRepository notifications;
+    @InjectMocks
+    private NgoController controller;
+
+    @Test
+    void ngoCanAssignRegisteredAvailableVolunteerToApprovedRequest() {
+        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+        when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
+                .thenReturn(Optional.of(account(VOLUNTEER_EMAIL, "VOLUNTEER")));
+        HelpRequest request = spy(new HelpRequest());
+        when(request.getId()).thenReturn(12L);
+        request.setCategory("Food");
+        request.setDescription("Food assistance");
+        request.setLocation("North district");
+        request.setStatus("APPROVED");
+        request.setManagedByNgoEmail(NGO_EMAIL);
+        when(requests.findLockedById(12L)).thenReturn(Optional.of(request));
+        when(tasks.existsByHelpRequestId(12L)).thenReturn(false);
+        when(tasks.existsByVolunteerEmailAndStatusIn(eq(VOLUNTEER_EMAIL), anyList())).thenReturn(false);
+        when(tasks.save(any(VolunteerTask.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        VolunteerTask assigned = controller.assignVolunteerToRequest(
+                12L, Map.of("volunteerEmail", VOLUNTEER_EMAIL), principal(NGO_EMAIL));
+
+        assertEquals(VOLUNTEER_EMAIL, assigned.getVolunteerEmail());
+        assertEquals(NGO_EMAIL, assigned.getAssignedNgoEmail());
+        assertEquals(12L, assigned.getHelpRequestId());
+        assertEquals(VOLUNTEER_EMAIL, request.getAssignedVolunteerEmail());
+        assertEquals("ASSIGNED", assigned.getStatus());
+    }
+
+    @Test
+    void campaignCreationValidatesDatesAndUsesAuthenticatedNgoOwnership() {
+        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+        when(campaigns.save(any(Campaign.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        Campaign campaign = new Campaign();
+        campaign.setTitle("Community drive");
+        campaign.setDescription("A community support campaign");
+        campaign.setLocation("North district");
+        campaign.setStartDate(LocalDate.now().plusDays(1));
+        campaign.setEndDate(LocalDate.now().plusDays(3));
+
+        Campaign created = controller.createCampaign(campaign, principal(NGO_EMAIL));
+
+        assertEquals(NGO_EMAIL, created.getCreatedByNgoEmail());
+        assertEquals("UPCOMING", created.getStatus());
+
+        Campaign invalid = new Campaign();
+        invalid.setTitle("Invalid dates");
+        invalid.setDescription("Details");
+        invalid.setLocation("North district");
+        invalid.setStartDate(LocalDate.now().plusDays(2));
+        invalid.setEndDate(LocalDate.now().plusDays(1));
+        assertEquals(400, assertThrows(ResponseStatusException.class,
+                () -> controller.createCampaign(invalid, principal(NGO_EMAIL)))
+                .getStatusCode().value());
+    }
+
+    @Test
+    void analyticsAggregateActualRequestsDonationsAndAssignedTasks() {
+        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+        HelpRequest approved = new HelpRequest();
+        approved.setStatus("APPROVED");
+        HelpRequest pending = new HelpRequest();
+        pending.setStatus("PENDING");
+        pending.setManagedByNgoEmail(NGO_EMAIL);
+        when(requests.findByStatusAndManagedByNgoEmailIsNull("PENDING")).thenReturn(List.of());
+        when(requests.findByManagedByNgoEmail(NGO_EMAIL)).thenReturn(List.of(approved, pending));
+
+        Donation money = new Donation();
+        money.setDonationType("Money");
+        money.setItemOrAmount("25.50");
+        Donation books = new Donation();
+        books.setDonationType("Books");
+        books.setItemOrAmount("3 boxes");
+        when(donations.findByNgoEmailIsNull()).thenReturn(List.of());
+        when(donations.findByNgoEmail(NGO_EMAIL)).thenReturn(List.of(money, books));
+
+        VolunteerTask completed = new VolunteerTask();
+        completed.setStatus("COMPLETED");
+        completed.setVolunteerEmail(VOLUNTEER_EMAIL);
+        when(tasks.findByAssignedNgoEmail(NGO_EMAIL)).thenReturn(List.of(completed));
+
+        NgoReport report = controller.reports(principal(NGO_EMAIL));
+
+        assertEquals(2, report.totalRequests());
+        assertEquals(1, report.approvedRequests());
+        assertEquals(1, report.pendingRequests());
+        assertEquals(2, report.totalDonations());
+        assertEquals(new BigDecimal("25.50"), report.monetaryDonations());
+        assertEquals(Map.of("Money", 1L, "Books", 1L), report.donationsByCategory());
+        assertEquals(1, report.volunteerParticipants());
+        assertEquals(1, report.completedVolunteerTasks());
+    }
+
+    private AppUser account(String email, String role) {
+        AppUser user = new AppUser();
+        user.setEmail(email);
+        user.setFullName("Test account");
+        user.setRole(role);
+        return user;
+    }
+
+    private Principal principal(String email) {
+        return () -> email;
+    }
+}

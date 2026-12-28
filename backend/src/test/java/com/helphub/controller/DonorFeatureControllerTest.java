@@ -1,0 +1,133 @@
+package com.helphub.controller;
+
+import com.helphub.dto.CampaignContributionRequest;
+import com.helphub.dto.DonationPickupRequest;
+import com.helphub.model.AppUser;
+import com.helphub.model.Campaign;
+import com.helphub.model.Donation;
+import com.helphub.model.DonationPickup;
+import com.helphub.repository.AppUserRepository;
+import com.helphub.repository.CampaignRepository;
+import com.helphub.repository.DonationPickupRepository;
+import com.helphub.repository.DonationRepository;
+import com.helphub.service.NgoNotificationService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.security.Principal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class DonorFeatureControllerTest {
+
+    private static final String DONOR_EMAIL = "donor@example.test";
+
+    @Mock
+    private AppUserRepository users;
+    @Mock
+    private CampaignRepository campaigns;
+    @Mock
+    private DonationRepository donations;
+    @Mock
+    private DonationPickupRepository pickups;
+    @Mock
+    private NgoNotificationService ngoNotifications;
+    @InjectMocks
+    private DonorFeatureController controller;
+
+    @Test
+    void donorCanContributeAnonymouslyToAnActiveCampaign() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+        Campaign campaign = spy(new Campaign());
+        when(campaign.getId()).thenReturn(31L);
+        campaign.setCreatedByNgoEmail("ngo@example.test");
+        campaign.setTitle("Food drive");
+        campaign.setStatus("ACTIVE");
+        campaign.setStartDate(LocalDate.now().minusDays(1));
+        campaign.setEndDate(LocalDate.now().plusDays(2));
+        when(campaigns.findById(31L)).thenReturn(Optional.of(campaign));
+        when(donations.save(any(Donation.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Donation contribution = controller.contribute(
+                31L, new CampaignContributionRequest(new BigDecimal("25.50"), true),
+                principal(DONOR_EMAIL));
+
+        assertEquals(DONOR_EMAIL, contribution.getDonorEmail());
+        assertEquals("Money", contribution.getDonationType());
+        assertEquals(new BigDecimal("25.50"), contribution.getAmount());
+        assertEquals(31L, contribution.getCampaignId());
+        assertTrue(contribution.isAnonymous());
+        assertEquals("ngo@example.test", contribution.getNgoEmail());
+    }
+
+    @Test
+    void pickupCanBeScheduledOnlyForAnOwnedItemDonation() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+        Donation donation = new Donation();
+        donation.setDonorEmail(DONOR_EMAIL);
+        donation.setDonationType("Food");
+        donation.setStatus("PENDING");
+        when(donations.findLockedById(9L)).thenReturn(Optional.of(donation));
+        when(pickups.existsByDonationIdAndStatus(9L, "SCHEDULED")).thenReturn(false);
+        when(pickups.save(any(DonationPickup.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        DonationPickup pickup = controller.schedulePickup(
+                9L,
+                new DonationPickupRequest(
+                        "10 Main Street",
+                        LocalDate.now().plusDays(1),
+                        LocalTime.of(10, 30)),
+                principal(DONOR_EMAIL));
+
+        assertEquals(DONOR_EMAIL, pickup.getDonorEmail());
+        assertEquals(9L, pickup.getDonationId());
+        assertEquals("10 Main Street", pickup.getAddress());
+        assertEquals("SCHEDULED", pickup.getStatus());
+    }
+
+    @Test
+    void donorCannotSchedulePickupForAnotherDonorsDonation() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+        Donation donation = new Donation();
+        donation.setDonorEmail("different-donor@example.test");
+        donation.setDonationType("Books");
+        donation.setStatus("PENDING");
+        when(donations.findLockedById(10L)).thenReturn(Optional.of(donation));
+
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> controller.schedulePickup(
+                        10L,
+                        new DonationPickupRequest(
+                                "10 Main Street",
+                                LocalDate.now().plusDays(1),
+                                LocalTime.of(10, 30)),
+                        principal(DONOR_EMAIL)))
+                .getStatusCode().value());
+        verify(pickups, never()).save(any(DonationPickup.class));
+    }
+
+    private AppUser donor() {
+        AppUser donor = new AppUser();
+        donor.setEmail(DONOR_EMAIL);
+        donor.setFullName("Test Donor");
+        donor.setRole("DONOR");
+        return donor;
+    }
+
+    private Principal principal(String email) {
+        return () -> email;
+    }
+}
