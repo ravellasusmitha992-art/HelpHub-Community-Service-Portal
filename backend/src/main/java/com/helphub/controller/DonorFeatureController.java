@@ -13,6 +13,7 @@ import com.helphub.repository.DonationRepository;
 import com.helphub.service.NgoNotificationService;
 import com.helphub.validation.DonationRules;
 import com.helphub.validation.CampaignWindow;
+import com.helphub.validation.PickupInput;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -127,24 +128,13 @@ public class DonorFeatureController {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "A pickup is already scheduled for this donation.");
         }
-        if (pickupRequest.address() == null
-                || pickupRequest.address().isBlank()
-                || pickupRequest.address().length() > 500
-                || pickupRequest.preferredDate() == null
-                || pickupRequest.preferredTime() == null
-                || pickupRequest.preferredDate().isBefore(LocalDate.now())
-                || (pickupRequest.preferredDate().isEqual(LocalDate.now())
-                && !LocalDateTime.of(pickupRequest.preferredDate(), pickupRequest.preferredTime())
-                .isAfter(LocalDateTime.now()))) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Enter a pickup address and a future date and time.");
-        }
+        PickupInput input = pickupInput(pickupRequest);
         DonationPickup pickup = new DonationPickup();
         pickup.setDonationId(donationId);
         pickup.setDonorEmail(donor.getEmail());
-        pickup.setAddress(pickupRequest.address().trim());
-        pickup.setPreferredDate(pickupRequest.preferredDate());
-        pickup.setPreferredTime(pickupRequest.preferredTime());
+        pickup.setAddress(input.address());
+        pickup.setPreferredDate(input.date());
+        pickup.setPreferredTime(input.time());
         return pickups.save(pickup);
     }
 
@@ -152,17 +142,43 @@ public class DonorFeatureController {
     @Transactional
     public DonationPickup cancelPickup(@PathVariable Long pickupId, Principal principal) {
         AppUser donor = requireDonor(principal);
-        DonationPickup pickup = pickups.findById(pickupId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!donor.getEmail().equals(pickup.getDonorEmail())) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+        DonationPickup pickup = ownedPickup(pickupId, donor);
         if (!"SCHEDULED".equals(pickup.getStatus())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Only scheduled pickups can be cancelled.");
         }
         pickup.setStatus("CANCELLED");
         return pickups.save(pickup);
+    }
+
+    @PatchMapping("/pickups/{pickupId}/reschedule")
+    @Transactional
+    public DonationPickup reschedulePickup(@PathVariable Long pickupId,
+            @RequestBody DonationPickupRequest request, Principal principal) {
+        AppUser donor = requireDonor(principal);
+        DonationPickup pickup = ownedPickup(pickupId, donor);
+        if (!"SCHEDULED".equals(pickup.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled pickups can be changed.");
+        }
+        PickupInput input = pickupInput(request);
+        pickup.setAddress(input.address());
+        pickup.setPreferredDate(input.date());
+        pickup.setPreferredTime(input.time());
+        return pickups.save(pickup);
+    }
+
+    private DonationPickup ownedPickup(Long id, AppUser donor) {
+        return pickups.findByIdAndDonorEmail(id, donor.getEmail())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private PickupInput pickupInput(DonationPickupRequest request) {
+        if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pickup details are required.");
+        try {
+            return PickupInput.from(request.address(), request.preferredDate(), request.preferredTime(), LocalDateTime.now());
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage());
+        }
     }
 
     private AppUser requireDonor(Principal principal) {

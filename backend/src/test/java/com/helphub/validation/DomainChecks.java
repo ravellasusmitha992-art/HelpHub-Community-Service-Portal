@@ -30,6 +30,7 @@ public final class DomainChecks {
         check(VolunteerAvailability.isActive("ASSIGNED"), "assigned volunteer busy");
         check(!VolunteerAvailability.isActive("COMPLETED"), "completed volunteer available");
         check(!VolunteerAvailability.isActive(null), "missing task status");
+        check(PickupInput.from(" Address ",java.time.LocalDate.of(2027,1,2),java.time.LocalTime.NOON,java.time.LocalDateTime.of(2027,1,1,12,0)).address().equals("Address"), "pickup address normalization");
         System.out.println("Passed " + checks + " domain checks.");
     }
 }

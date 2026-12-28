@@ -145,6 +145,19 @@ class DonorFeatureControllerTest {
         assertEquals(21L,controller.contribute(21L,new CampaignContributionRequest(new BigDecimal("25.00"),false),principal(DONOR_EMAIL)).getCampaignId());
     }
 
+    @Test void donorCanRescheduleOnlyAnOwnedScheduledPickup() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+        DonationPickup pickup=new DonationPickup();pickup.setDonorEmail(DONOR_EMAIL);
+        when(pickups.findByIdAndDonorEmail(8L,DONOR_EMAIL)).thenReturn(Optional.of(pickup));
+        when(pickups.save(pickup)).thenReturn(pickup);
+        var details=new DonationPickupRequest("  New address  ",LocalDate.now().plusDays(2),LocalTime.NOON);
+        assertEquals("New address",controller.reschedulePickup(8L,details,principal(DONOR_EMAIL)).getAddress());
+        pickup.setStatus("CANCELLED");
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->controller.reschedulePickup(8L,details,principal(DONOR_EMAIL))).getStatusCode().value());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->controller.reschedulePickup(9L,details,principal(DONOR_EMAIL))).getStatusCode().value());
+        verify(pickups,times(1)).save(pickup);
+    }
+
     private AppUser donor() {
         AppUser donor = new AppUser();
         donor.setEmail(DONOR_EMAIL);
