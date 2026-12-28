@@ -5,6 +5,8 @@ import com.helphub.model.HelpRequest;
 import com.helphub.repository.AppUserRepository;
 import com.helphub.repository.HelpRequestRepository;
 import com.helphub.service.NgoNotificationService;
+import com.helphub.validation.HelpRequestInput;
+import com.helphub.validation.InputRules;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -51,24 +53,29 @@ public class HelpRequestController {
     @Transactional
     public HelpRequest add(@RequestBody HelpRequest request, Principal principal) {
         AppUser actor = user(principal);
-        if ("USER".equals(actor.getRole())) {
-            if (request.getCategory() == null
-                    || request.getCategory().isBlank()
-                    || request.getDescription() == null
-                    || request.getDescription().isBlank()
-                    || request.getLocation() == null
-                    || request.getLocation().isBlank()) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Category, description and location are required.");
-            }
-            request.setRequesterEmail(actor.getEmail());
-            request.setRequesterName(actor.getFullName());
-        } else {
-            request.setRequesterEmail(null);
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request details are required.");
         }
-        request.setManagedByNgoEmail(null);
-        request.setStatus("PENDING");
-        HelpRequest saved = requests.save(request);
+        final HelpRequestInput input;
+        final String requesterName;
+        try {
+            input = HelpRequestInput.from(request.getCategory(), request.getDescription(), request.getLocation());
+            String supplied = InputRules.clean(request.getRequesterName());
+            requesterName = InputRules.required("USER".equals(actor.getRole()) || supplied.isEmpty()
+                    ? actor.getFullName() : supplied, "Requester name", 255);
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage());
+        }
+        HelpRequest created = new HelpRequest();
+        created.setCategory(input.category());
+        created.setDescription(input.description());
+        created.setLocation(input.location());
+        created.setRequesterName(requesterName);
+        if ("USER".equals(actor.getRole())) {
+            created.setRequesterEmail(actor.getEmail());
+        }
+        created.setStatus("PENDING");
+        HelpRequest saved = requests.save(created);
         if ("USER".equals(actor.getRole())) {
             ngoNotifications.notifyAllNgos(
                     "New help request",
