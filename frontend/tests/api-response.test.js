@@ -22,3 +22,11 @@ test('handles no-content and rejects malformed successful responses',async()=>{
   assert.equal(await readApiResponse(new Response(null,{status:204})),null);
   await assert.rejects(()=>readApiResponse(new Response('not json',{status:200})),/invalid response/);
 });
+
+test('HTTP status distinguishes expired login from permission denial',async()=>{
+  for(const status of [401,403,409]){
+    await assert.rejects(()=>readApiResponse(new Response(JSON.stringify({message:'Denied'}),{status})),error=>{
+      assert.equal(error.name,'ApiError');assert.equal(error.status,status);assert.equal(error.message,'Denied');return true;
+    });
+  }
+});
