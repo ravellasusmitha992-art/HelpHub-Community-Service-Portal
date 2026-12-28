@@ -6,6 +6,8 @@ import com.helphub.dto.DonationView;
 import com.helphub.repository.AppUserRepository;
 import com.helphub.repository.DonationRepository;
 import com.helphub.service.NgoNotificationService;
+import com.helphub.validation.DonationRules;
+import com.helphub.validation.InputRules;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -15,15 +17,11 @@ import java.math.BigDecimal;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 @RestController
 @RequestMapping("/api/donations")
 @CrossOrigin(origins = "http://localhost:5173")
 public class DonationController {
-
-    private static final Set<String> DONATION_TYPES =
-            Set.of("Food", "Clothes", "Money", "Medical supplies", "Books");
 
     private final DonationRepository donations;
     private final AppUserRepository users;
@@ -61,36 +59,40 @@ public class DonationController {
     @Transactional
     public Donation add(@RequestBody Donation donation, Principal principal) {
         AppUser actor = user(principal);
-        String type = donation.getDonationType() == null
-                ? ""
-                : donation.getDonationType().trim();
-        String details = donation.getItemOrAmount() == null
-                ? ""
-                : donation.getItemOrAmount().trim();
-        if (!DONATION_TYPES.contains(type) || details.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Choose a supported donation type and enter its details.");
+        if (donation == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Donation details are required.");
         }
-        boolean anonymous = donation.isAnonymous();
-        donation.setDonationType(type);
-        donation.setItemOrAmount(details);
-        donation.setStatus("PENDING");
-        donation.setNgoEmail(null);
-        donation.setDonorEmail(null);
-        donation.setCampaignId(null);
-        donation.setAnonymous(false);
-        if ("DONOR".equals(actor.getRole())) {
-            donation.setDonorEmail(actor.getEmail());
-            donation.setDonorName(actor.getFullName());
-            donation.setAnonymous(anonymous);
-            if ("Money".equals(type)
-                    && (donation.getAmount() == null
-                    || donation.getAmount().compareTo(BigDecimal.ZERO) <= 0)) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Enter a valid positive monetary amount.");
+        final String type;
+        final String details;
+        final String donorName;
+        try {
+            type = DonationRules.type(donation.getDonationType());
+            details = DonationRules.details(donation.getItemOrAmount());
+            String supplied = InputRules.clean(donation.getDonorName());
+            donorName = InputRules.required("DONOR".equals(actor.getRole()) || supplied.isEmpty()
+                    ? actor.getFullName() : supplied, "Donor name", 255);
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage());
+        }
+
+        Donation created = new Donation();
+        created.setDonationType(type);
+        created.setItemOrAmount(details);
+        created.setDonorName(donorName);
+        if ("Money".equals(type)) {
+            BigDecimal amount = created.getAmount();
+            if (!DonationRules.validMoney(amount)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Enter a positive monetary amount up to 999999999.99 with at most two decimals.");
             }
+            created.setItemOrAmount(amount.stripTrailingZeros().toPlainString());
         }
-        Donation saved = donations.save(donation);
+        created.setStatus("PENDING");
+        if ("DONOR".equals(actor.getRole())) {
+            created.setDonorEmail(actor.getEmail());
+            created.setAnonymous(donation.isAnonymous());
+        }
+        Donation saved = donations.save(created);
         ngoNotifications.notifyAllNgos(
                 "New donation",
                 "A new " + saved.getDonationType() + " donation is available for review.");
