@@ -56,7 +56,7 @@ class DonorFeatureControllerTest {
         campaign.setStatus("ACTIVE");
         campaign.setStartDate(LocalDate.now().minusDays(1));
         campaign.setEndDate(LocalDate.now().plusDays(2));
-        when(campaigns.findById(31L)).thenReturn(Optional.of(campaign));
+        when(campaigns.findLockedById(31L)).thenReturn(Optional.of(campaign));
         when(donations.save(any(Donation.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -126,7 +126,7 @@ class DonorFeatureControllerTest {
         campaign.setStatus("ACTIVE");
         campaign.setStartDate(LocalDate.now().minusDays(1));
         campaign.setEndDate(LocalDate.now().plusDays(1));
-        when(campaigns.findById(20L)).thenReturn(Optional.of(campaign));
+        when(campaigns.findLockedById(20L)).thenReturn(Optional.of(campaign));
         for (String value : java.util.List.of("1.001","1000000000","0","1E+1000")) {
             assertEquals(400,assertThrows(ResponseStatusException.class,
                     ()->controller.contribute(20L,new CampaignContributionRequest(new BigDecimal(value),false),
