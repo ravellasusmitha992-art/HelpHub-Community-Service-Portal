@@ -4,6 +4,7 @@ import com.helphub.model.Donation;
 import com.helphub.model.RecurringDonation;
 import com.helphub.repository.DonationRepository;
 import com.helphub.repository.RecurringDonationRepository;
+import com.helphub.validation.RecurringDates;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,13 +48,8 @@ public class RecurringDonationService {
             donation.setStatus("PENDING");
             donations.save(donation);
 
-            LocalDate next = schedule.getNextScheduledDate();
-            do {
-                next = "WEEKLY".equals(schedule.getFrequency())
-                        ? next.plusWeeks(1)
-                        : next.plusMonths(1);
-            } while (!next.isAfter(today));
-            schedule.setNextScheduledDate(next);
+            schedule.setNextScheduledDate(RecurringDates.nextFuture(
+                    schedule.getNextScheduledDate(),schedule.getFrequency(),today));
             recurringDonations.save(schedule);
             ngoNotifications.notifyAllNgos(
                     "Scheduled donation",

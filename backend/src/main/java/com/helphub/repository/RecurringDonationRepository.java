@@ -10,6 +10,7 @@ import java.util.Optional;
 
 public interface RecurringDonationRepository extends JpaRepository<RecurringDonation, Long> {
     List<RecurringDonation> findByDonorEmailOrderByCreatedAtDesc(String donorEmail);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RecurringDonation> findByIdAndDonorEmail(Long id, String donorEmail);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

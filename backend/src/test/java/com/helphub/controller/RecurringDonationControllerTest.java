@@ -84,6 +84,17 @@ class RecurringDonationControllerTest {
         verify(recurringDonations, never()).save(any(RecurringDonation.class));
     }
 
+    @Test void resumingOverdueScheduleAdvancesWithoutGeneratingMissedDonations() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+        RecurringDonation schedule=new RecurringDonation();schedule.setDonorEmail(DONOR_EMAIL);
+        schedule.setStatus("PAUSED");schedule.setFrequency("WEEKLY");schedule.setNextScheduledDate(LocalDate.now().minusWeeks(2));
+        when(recurringDonations.findByIdAndDonorEmail(9L,DONOR_EMAIL)).thenReturn(Optional.of(schedule));
+        when(recurringDonationService.save(schedule)).thenReturn(schedule);
+        var result=controller.status(9L,"ACTIVE",principal(DONOR_EMAIL));
+        assertEquals("ACTIVE",result.getStatus());assertEquals(LocalDate.now().plusWeeks(1),result.getNextScheduledDate());
+        verify(recurringDonationService,never()).createDueDonations(any(LocalDate.class));
+    }
+
     private AppUser donor() {
         AppUser donor = new AppUser();
         donor.setEmail(DONOR_EMAIL);
