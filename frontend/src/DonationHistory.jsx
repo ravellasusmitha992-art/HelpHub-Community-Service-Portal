@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {donationHistory,donationCsv} from './donationHistory.js';
 
-export default function DonationHistory({donations}) {
+export default function DonationHistory({donations,onWithdraw,busy=false}) {
   const [query,setQuery] = useState('');
   const [status,setStatus] = useState('ALL');
   const [type,setType] = useState('ALL');
@@ -30,7 +30,8 @@ export default function DonationHistory({donations}) {
     <div className="panel">
       {!rows.length?<p>{donations.length?'No matching donations.':'No donations recorded yet.'}</p>:rows.map(row=><article className="item" key={row.id}>
         <div><b>#{row.id} · {row.donationType}</b><p>{row.itemOrAmount}</p><small>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'Date unavailable'}{row.campaignId?' · Campaign #'+row.campaignId:''}</small></div>
-        <span className="history-status">{row.status||'PENDING'}</span>
+        <div className="history-actions"><span className="history-status">{row.status||'PENDING'}</span>
+        {row.status==='PENDING'&&onWithdraw&&<button disabled={busy} onClick={()=>{if(window.confirm('Withdraw this pending donation?'))onWithdraw(row.id)}}>Withdraw</button>}</div>
       </article>)}
     </div>
   </>;

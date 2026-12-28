@@ -158,6 +158,19 @@ class DonorFeatureControllerTest {
         verify(pickups,times(1)).save(pickup);
     }
 
+    @Test void withdrawalChecksOwnershipAndActivePickup() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+        Donation d=new Donation();d.setDonorEmail(DONOR_EMAIL);
+        when(donations.findLockedById(15L)).thenReturn(Optional.of(d));
+        when(pickups.existsByDonationIdAndStatus(15L,"SCHEDULED")).thenReturn(true,false);
+        when(donations.save(d)).thenReturn(d);
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->controller.withdraw(15L,principal(DONOR_EMAIL))).getStatusCode().value());
+        assertEquals("CANCELLED",controller.withdraw(15L,principal(DONOR_EMAIL)).getStatus());
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->controller.withdraw(15L,principal(DONOR_EMAIL))).getStatusCode().value());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->controller.withdraw(16L,principal(DONOR_EMAIL))).getStatusCode().value());
+        verify(donations,times(1)).save(d);
+    }
+
     private AppUser donor() {
         AppUser donor = new AppUser();
         donor.setEmail(DONOR_EMAIL);

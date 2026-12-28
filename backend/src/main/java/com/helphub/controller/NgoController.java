@@ -186,6 +186,7 @@ public class NgoController {
         List<VolunteerTask> ngoTasks = tasks.findByAssignedNgoEmail(ngo.getEmail());
 
         BigDecimal monetaryTotal = ngoDonations.stream()
+                .filter(donation -> !"CANCELLED".equals(donation.getStatus()))
                 .map(Donation::getAmount)
                 .filter(amount -> amount != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

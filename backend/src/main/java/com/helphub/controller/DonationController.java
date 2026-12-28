@@ -7,6 +7,7 @@ import com.helphub.repository.AppUserRepository;
 import com.helphub.repository.DonationRepository;
 import com.helphub.service.NgoNotificationService;
 import com.helphub.validation.DonationRules;
+import com.helphub.validation.DonationWorkflow;
 import com.helphub.validation.InputRules;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -109,10 +110,7 @@ public class DonationController {
         if (!"ADMIN".equals(actor.getRole()) && !"NGO".equals(actor.getRole())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        Donation donation = "NGO".equals(actor.getRole())
-                ? donations.findLockedById(id)
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))
-                : donations.findById(id)
+        Donation donation = donations.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if ("NGO".equals(actor.getRole())) {
             if (donation.getNgoEmail() != null
@@ -137,9 +135,7 @@ public class DonationController {
     }
 
     private boolean validTransition(String current, String next) {
-        return (current == null || "PENDING".equals(current)) && "APPROVED".equals(next)
-                || "APPROVED".equals(current) && "RECEIVED".equals(next)
-                || "RECEIVED".equals(current) && "COMPLETED".equals(next);
+        return DonationWorkflow.transition(current,next);
     }
 
     private AppUser user(Principal principal) {

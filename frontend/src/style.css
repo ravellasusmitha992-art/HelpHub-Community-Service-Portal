@@ -8,3 +8,5 @@
 .history-filters label{display:flex;flex:1 1 160px;min-width:0;flex-direction:column;gap:5px}
 .history-filters input,.history-filters select{width:100%;box-sizing:border-box}
 .history-status{font-weight:600;font-size:.8rem;overflow-wrap:anywhere}
+
+.history-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

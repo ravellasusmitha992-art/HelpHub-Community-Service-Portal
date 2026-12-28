@@ -14,6 +14,7 @@ import com.helphub.service.NgoNotificationService;
 import com.helphub.validation.DonationRules;
 import com.helphub.validation.CampaignWindow;
 import com.helphub.validation.PickupInput;
+import com.helphub.validation.DonationWorkflow;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -95,6 +96,23 @@ public class DonorFeatureController {
                 "Campaign contribution",
                 "A donor submitted a contribution for campaign \"" + campaign.getTitle() + "\".");
         return saved;
+    }
+
+    @PatchMapping("/donations/{id}/withdraw")
+    @Transactional
+    public Donation withdraw(@PathVariable Long id, Principal principal) {
+        AppUser donor=requireDonor(principal);
+        Donation donation=donations.findLockedById(id)
+            .filter(d -> donor.getEmail().equals(d.getDonorEmail()))
+            .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if(!DonationWorkflow.canWithdraw(donation.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Only pending donations can be withdrawn.");
+        }
+        if(pickups.existsByDonationIdAndStatus(id,"SCHEDULED")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Cancel the scheduled pickup before withdrawing this donation.");
+        }
+        donation.setStatus("CANCELLED");
+        return donations.save(donation);
     }
 
     @GetMapping("/pickups")
