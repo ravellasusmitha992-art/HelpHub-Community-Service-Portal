@@ -6,6 +6,7 @@ import com.helphub.repository.AppUserRepository;
 import com.helphub.repository.HelpRequestRepository;
 import com.helphub.service.NgoNotificationService;
 import com.helphub.validation.HelpRequestInput;
+import com.helphub.validation.HelpRequestWorkflow;
 import com.helphub.validation.InputRules;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,17 +95,17 @@ public class HelpRequestController {
         if (!"NGO".equals(actor.getRole()) && !"ADMIN".equals(actor.getRole())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        HelpRequest request = "NGO".equals(actor.getRole())
-                ? requests.findLockedById(id)
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))
-                : requests.findById(id)
+        if (!HelpRequestWorkflow.supported(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown help request status.");
+        }
+        HelpRequest request = requests.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if ("NGO".equals(actor.getRole())) {
             if (request.getManagedByNgoEmail() != null
                     && !actor.getEmail().equals(request.getManagedByNgoEmail())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             }
-            if (!validNgoTransition(request.getStatus(), status)) {
+            if (!HelpRequestWorkflow.ngoTransition(request.getStatus(), status)) {
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT, "Invalid help request status transition.");
             }
@@ -112,12 +113,6 @@ public class HelpRequestController {
         }
         request.setStatus(status);
         return requests.save(request);
-    }
-
-    private boolean validNgoTransition(String current, String next) {
-        return "PENDING".equals(current)
-                    && ("APPROVED".equals(next) || "REJECTED".equals(next))
-                || "APPROVED".equals(current) && "COMPLETED".equals(next);
     }
 
     private AppUser user(Principal principal) {
