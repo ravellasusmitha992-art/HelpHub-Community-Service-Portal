@@ -222,6 +222,13 @@ public class NgoController {
         return notifications.findByRecipientEmailOrderByCreatedAtDesc(ngo.getEmail());
     }
 
+    @PatchMapping("/notifications/read-all")
+    @Transactional
+    public Map<String, Integer> readAllNotifications(Principal principal) {
+        AppUser ngo = requireNgo(principal);
+        return Map.of("updated", notifications.markUnreadAsRead(ngo.getEmail()));
+    }
+
     @PatchMapping("/notifications/{id}/read")
     public Notification markNotificationRead(@PathVariable Long id, Principal principal) {
         AppUser ngo = requireNgo(principal);

@@ -42,6 +42,22 @@ class NgoControllerTest {
     private NgoController controller;
 
     @Test
+    void bulkReadTargetsOnlyAuthenticatedRecipient() {
+        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+        when(notifications.markUnreadAsRead(NGO_EMAIL)).thenReturn(3);
+        assertEquals(Map.of("updated", 3), controller.readAllNotifications(principal(NGO_EMAIL)));
+        verify(notifications).markUnreadAsRead(NGO_EMAIL);
+    }
+
+    @Test
+    void bulkReadRejectsNonNgoAccounts() {
+        when(users.findByEmail(VOLUNTEER_EMAIL)).thenReturn(Optional.of(account(VOLUNTEER_EMAIL, "VOLUNTEER")));
+        var error = assertThrows(ResponseStatusException.class, () -> controller.readAllNotifications(principal(VOLUNTEER_EMAIL)));
+        assertEquals(403, error.getStatusCode().value());
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
     void ngoCanAssignRegisteredAvailableVolunteerToApprovedRequest() {
         when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
         when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
