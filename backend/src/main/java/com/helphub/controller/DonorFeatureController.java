@@ -11,6 +11,7 @@ import com.helphub.repository.CampaignRepository;
 import com.helphub.repository.DonationPickupRepository;
 import com.helphub.repository.DonationRepository;
 import com.helphub.service.NgoNotificationService;
+import com.helphub.validation.DonationRules;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -74,18 +75,16 @@ public class DonorFeatureController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This campaign is not active.");
         }
         BigDecimal amount = contribution.amount();
-        if (amount == null
-                || amount.compareTo(BigDecimal.ZERO) <= 0
-                || amount.stripTrailingZeros().scale() > 2) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Enter a positive contribution amount with up to 2 decimals.");
+        if (!DonationRules.validMoney(amount)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Enter a positive contribution amount up to 999999999.99 with at most two decimals.");
         }
 
         Donation donation = new Donation();
         donation.setDonorName(donor.getFullName());
         donation.setDonorEmail(donor.getEmail());
         donation.setDonationType("Money");
-        donation.setItemOrAmount(amount.toPlainString());
+        donation.setItemOrAmount(amount.setScale(2).toPlainString());
         donation.setNgoEmail(campaign.getCreatedByNgoEmail());
         donation.setCampaignId(campaign.getId());
         donation.setAnonymous(contribution.anonymous());
