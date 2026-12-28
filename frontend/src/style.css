@@ -13,3 +13,5 @@
 .campaign-contributions{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}.campaign-contributions dt{font-size:.8rem;color:#626b78}.campaign-contributions dd{margin:4px 0;font-weight:700}
 .overview-stats .overview-stat{display:flex;text-align:left;flex-direction:column;gap:6px;background:#fff;color:inherit;border:1px solid #d9e2e7;padding:16px;border-radius:12px;min-width:0;cursor:pointer}
 .overview-stat b{font-size:1.7rem}.overview-stat span{font-size:.8rem;color:#37566c}.overview-stat:focus-visible{outline:2px solid #206d8b}
+
+.request-editor{min-width:180px;flex:1 1 260px}.request-editor label{display:flex;flex-direction:column;gap:3px}.request-editor input,.request-editor select,.request-editor textarea{width:100%;box-sizing:border-box}
