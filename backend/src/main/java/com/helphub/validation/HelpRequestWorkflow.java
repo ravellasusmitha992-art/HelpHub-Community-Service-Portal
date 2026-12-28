@@ -10,6 +10,10 @@ public final class HelpRequestWorkflow {
         return next != null && STATUSES.contains(next);
     }
 
+    public static boolean requesterCanCancel(String current, String assignedNgo, String assignedVolunteer) {
+        return "PENDING".equals(current) && assignedNgo == null && assignedVolunteer == null;
+    }
+
     public static boolean ngoTransition(String current,String next) {
         return "PENDING".equals(current) && ("APPROVED".equals(next) || "REJECTED".equals(next))
                 || "APPROVED".equals(current) && "COMPLETED".equals(next);
