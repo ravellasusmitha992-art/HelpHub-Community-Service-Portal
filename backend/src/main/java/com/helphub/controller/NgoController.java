@@ -6,6 +6,7 @@ import com.helphub.model.*;
 import com.helphub.repository.*;
 import com.helphub.validation.CampaignInput;
 import com.helphub.validation.CampaignWindow;
+import com.helphub.validation.VolunteerAvailability;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -26,7 +27,6 @@ import java.util.stream.Collectors;
 @CrossOrigin(origins = "http://localhost:5173")
 public class NgoController {
 
-    private static final List<String> ACTIVE_TASK_STATUSES = List.of("ASSIGNED", "IN_PROGRESS");
 
     private final AppUserRepository users;
     private final HelpRequestRepository requests;
@@ -62,7 +62,7 @@ public class NgoController {
                             .map(VolunteerTask::getTitle)
                             .toList();
                     boolean available = volunteerTasks.stream()
-                            .noneMatch(task -> ACTIVE_TASK_STATUSES.contains(task.getStatus()));
+                            .noneMatch(task -> VolunteerAvailability.isActive(task.getStatus()));
                     return new NgoVolunteerSummary(
                             volunteer.getEmail(), volunteer.getFullName(), assignedTaskNames, available);
                 })
@@ -253,7 +253,7 @@ public class NgoController {
         AppUser volunteer = users.findLockedByEmailAndRole(email, "VOLUNTEER")
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Choose a registered volunteer."));
-        if (tasks.existsByVolunteerEmailAndStatusIn(volunteer.getEmail(), ACTIVE_TASK_STATUSES)) {
+        if (tasks.existsByVolunteerEmailAndStatusIn(volunteer.getEmail(), VolunteerAvailability.ACTIVE)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "This volunteer already has an active assignment.");
         }

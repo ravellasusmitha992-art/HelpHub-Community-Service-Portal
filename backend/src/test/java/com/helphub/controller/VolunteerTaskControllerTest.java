@@ -88,6 +88,7 @@ class VolunteerTaskControllerTest {
     void volunteerCanAcceptOnlyAnAvailableTask() {
         VolunteerTask available = task("AVAILABLE", null);
         when(tasks.findLockedById(4L)).thenReturn(Optional.of(available));
+        when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER")).thenReturn(Optional.of(volunteer));
         when(tasks.save(available)).thenReturn(available);
 
         VolunteerTask accepted = controller.accept(4L, principal(VOLUNTEER_EMAIL));
@@ -97,6 +98,18 @@ class VolunteerTaskControllerTest {
         assertNotNull(accepted.getAssignedAt());
         assertThrows(ResponseStatusException.class,
                 () -> controller.accept(4L, principal(VOLUNTEER_EMAIL)));
+    }
+
+    @Test
+    void volunteerWithActiveWorkCannotAcceptAnotherTask() {
+        VolunteerTask available = task("AVAILABLE", null);
+        when(tasks.findLockedById(8L)).thenReturn(Optional.of(available));
+        when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER")).thenReturn(Optional.of(volunteer));
+        when(tasks.existsByVolunteerEmailAndStatusIn(VOLUNTEER_EMAIL, List.of("ASSIGNED", "IN_PROGRESS"))).thenReturn(true);
+        var error = assertThrows(ResponseStatusException.class, () -> controller.accept(8L, principal(VOLUNTEER_EMAIL)));
+        assertEquals(409, error.getStatusCode().value());
+        assertNull(available.getVolunteerEmail());
+        verify(tasks, never()).save(any());
     }
 
     @Test
