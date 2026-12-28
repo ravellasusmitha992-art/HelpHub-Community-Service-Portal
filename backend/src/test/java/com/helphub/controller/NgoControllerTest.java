@@ -58,6 +58,23 @@ class NgoControllerTest {
     }
 
     @Test
+    void campaignContributionReportIgnoresCancelledAndOtherCampaigns() {
+        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL,"NGO")));
+        Campaign c=spy(new Campaign());when(c.getId()).thenReturn(3L);
+        when(campaigns.findByCreatedByNgoEmailOrderByStartDateDesc(NGO_EMAIL)).thenReturn(List.of(c));
+        Donation pending=new Donation();pending.setDonationType("Money");pending.setItemOrAmount("25.50");pending.setCampaignId(3L);
+        Donation received=new Donation();received.setDonationType("Money");received.setItemOrAmount("10.00");received.setCampaignId(3L);received.setStatus("RECEIVED");
+        Donation cancelled=new Donation();cancelled.setDonationType("Money");cancelled.setItemOrAmount("100");cancelled.setCampaignId(3L);cancelled.setStatus("CANCELLED");
+        Donation other=new Donation();other.setDonationType("Money");other.setItemOrAmount("50");other.setCampaignId(4L);
+        when(donations.findByNgoEmail(NGO_EMAIL)).thenReturn(List.of(pending,received,cancelled,other));
+        var result=controller.campaignContributions(principal(NGO_EMAIL)).get(0);
+        assertEquals(2,result.contributionCount());
+        assertEquals(new BigDecimal("25.50"),result.pendingAmount());
+        assertEquals(new BigDecimal("10.00"),result.receivedAmount());
+        verify(donations,never()).findAll();
+    }
+
+    @Test
     void ngoCanAssignRegisteredAvailableVolunteerToApprovedRequest() {
         when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
         when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
