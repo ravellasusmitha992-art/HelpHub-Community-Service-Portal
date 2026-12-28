@@ -38,6 +38,19 @@ class HelpRequestCreationTest {
         assertNull(saved.getManagedByNgoEmail());
         verify(notifications).notifyAllNgos(anyString(),anyString());
     }
+    @Test void storesPriorityAndRejectsInvalidValues() {
+        actor("USER");
+        when(requests.save(any(HelpRequest.class))).thenAnswer(invocation->invocation.getArgument(0));
+        HelpRequest submitted=new HelpRequest();
+        submitted.setCategory("Food");submitted.setDescription("Need help");submitted.setLocation("Guntur");
+        submitted.setPriority(" high ");
+        assertEquals("HIGH",controller.add(submitted,()->"user@example.test").getPriority());
+        submitted.setPriority("UNKNOWN");
+        assertEquals(400,assertThrows(ResponseStatusException.class,
+            ()->controller.add(submitted,()->"user@example.test")).getStatusCode().value());
+        verify(requests,times(1)).save(any(HelpRequest.class));
+    }
+
     @Test void malformedNonUserRequestIsRejectedBeforePersistence() {
         actor("NGO");
         HelpRequest submitted=new HelpRequest();

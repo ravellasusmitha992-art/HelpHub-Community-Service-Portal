@@ -8,6 +8,7 @@ import com.helphub.service.NgoNotificationService;
 import com.helphub.validation.HelpRequestInput;
 import com.helphub.validation.HelpRequestWorkflow;
 import com.helphub.validation.InputRules;
+import com.helphub.validation.RequestPriority;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -59,8 +60,10 @@ public class HelpRequestController {
         }
         final HelpRequestInput input;
         final String requesterName;
+        final String priority;
         try {
             input = HelpRequestInput.from(request.getCategory(), request.getDescription(), request.getLocation());
+            priority = RequestPriority.normalize(request.getPriority());
             String supplied = InputRules.clean(request.getRequesterName());
             requesterName = InputRules.required("USER".equals(actor.getRole()) || supplied.isEmpty()
                     ? actor.getFullName() : supplied, "Requester name", 255);
@@ -71,6 +74,7 @@ public class HelpRequestController {
         created.setCategory(input.category());
         created.setDescription(input.description());
         created.setLocation(input.location());
+        created.setPriority(priority);
         created.setRequesterName(requesterName);
         if ("USER".equals(actor.getRole())) {
             created.setRequesterEmail(actor.getEmail());
