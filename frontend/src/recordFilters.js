@@ -15,3 +15,13 @@ export function filterRequests(rows, options = {}) {
       && matches([row.category, row.description, row.location], query);
   });
 }
+
+export function filterVolunteerTasks(rows, tab, status, query) {
+  if (tab === 'Activity History') return rows.filter(row => row.status === 'COMPLETED');
+  return rows.filter(row => {
+    const eligible = tab === 'Available Tasks'
+      ? row.status === 'AVAILABLE'
+      : tab === 'My Tasks' && ['ASSIGNED', 'IN_PROGRESS'].includes(row.status) && choice(row.status, status);
+    return eligible && matches([row.title, row.location], query);
+  });
+}
