@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -70,6 +71,17 @@ class RecurringDonationControllerTest {
         assertEquals(404, assertThrows(ResponseStatusException.class,
                 () -> controller.status(91L, "PAUSED", principal(DONOR_EMAIL)))
                 .getStatusCode().value());
+    }
+
+    @Test
+    void rejectsExcessPrecisionAndAmountsBeforeScheduling() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+        for (String invalid : List.of("1.001", "1000000000", "-1", "1E+1000")) {
+            var input = new RecurringDonationRequest("Money",invalid,"WEEKLY",LocalDate.now(),false);
+            assertEquals(400,assertThrows(ResponseStatusException.class,
+                    () -> controller.create(input,principal(DONOR_EMAIL))).getStatusCode().value());
+        }
+        verify(recurringDonations, never()).save(any(RecurringDonation.class));
     }
 
     private AppUser donor() {

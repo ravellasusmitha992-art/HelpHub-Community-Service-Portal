@@ -6,6 +6,7 @@ import com.helphub.model.RecurringDonation;
 import com.helphub.repository.AppUserRepository;
 import com.helphub.repository.RecurringDonationRepository;
 import com.helphub.service.RecurringDonationService;
+import com.helphub.validation.DonationRules;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,9 +21,6 @@ import java.util.Set;
 @RequestMapping("/api/donor/recurring")
 @CrossOrigin(origins = "http://localhost:5173")
 public class RecurringDonationController {
-
-    private static final Set<String> DONATION_TYPES =
-            Set.of("Food", "Clothes", "Money", "Medical supplies", "Books");
 
     private final AppUserRepository users;
     private final RecurringDonationRepository recurringDonations;
@@ -51,27 +49,29 @@ public class RecurringDonationController {
         if (request == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Donation schedule details are required.");
         }
-        String type = request.donationType() == null ? "" : request.donationType().trim();
-        String itemOrAmount = request.itemOrAmount() == null
-                ? ""
-                : request.itemOrAmount().trim();
-        if (!DONATION_TYPES.contains(type)
-                || itemOrAmount.isBlank()
-                || request.frequency() == null
+        final String type;
+        String itemOrAmount;
+        try {
+            type = DonationRules.type(request.donationType());
+            itemOrAmount = DonationRules.details(request.itemOrAmount());
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage());
+        }
+        if (request.frequency() == null
                 || !Set.of("WEEKLY", "MONTHLY").contains(request.frequency())
                 || request.startDate() == null
                 || request.startDate().isBefore(LocalDate.now())) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Enter a donation type, details, frequency and valid start date.");
+                    HttpStatus.BAD_REQUEST, "Enter a donation frequency and valid start date.");
         }
         if ("Money".equals(type)) {
             try {
-                if (new BigDecimal(itemOrAmount).compareTo(BigDecimal.ZERO) <= 0) {
-                    throw new NumberFormatException();
-                }
+                BigDecimal amount = new BigDecimal(itemOrAmount);
+                if (!DonationRules.validMoney(amount)) throw new NumberFormatException();
+                itemOrAmount = amount.stripTrailingZeros().toPlainString();
             } catch (NumberFormatException exception) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Enter a positive monetary amount.");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Enter a positive monetary amount up to 999999999.99 with at most two decimals.");
             }
         }
         RecurringDonation schedule = new RecurringDonation();
