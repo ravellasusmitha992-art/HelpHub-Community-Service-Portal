@@ -119,6 +119,22 @@ class DonorFeatureControllerTest {
         verify(pickups, never()).save(any(DonationPickup.class));
     }
 
+    @Test
+    void rejectsCampaignAmountsOutsideCurrencyBounds() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+        Campaign campaign = new Campaign();
+        campaign.setStatus("ACTIVE");
+        campaign.setStartDate(LocalDate.now().minusDays(1));
+        campaign.setEndDate(LocalDate.now().plusDays(1));
+        when(campaigns.findById(20L)).thenReturn(Optional.of(campaign));
+        for (String value : java.util.List.of("1.001","1000000000","0","1E+1000")) {
+            assertEquals(400,assertThrows(ResponseStatusException.class,
+                    ()->controller.contribute(20L,new CampaignContributionRequest(new BigDecimal(value),false),
+                            principal(DONOR_EMAIL))).getStatusCode().value());
+        }
+        org.mockito.Mockito.verify(donations,org.mockito.Mockito.never()).save(any(Donation.class));
+    }
+
     private AppUser donor() {
         AppUser donor = new AppUser();
         donor.setEmail(DONOR_EMAIL);
