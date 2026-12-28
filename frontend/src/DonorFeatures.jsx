@@ -1,4 +1,5 @@
 import React from 'react';
+import PickupEditor,{localDate} from './PickupEditor.jsx';
 
 export default function DonorFeatures({
   role,
@@ -20,7 +21,8 @@ export default function DonorFeatures({
   changeRecurring,
   contributeToCampaign,
   createPickup,
-  cancelPickup
+  cancelPickup,
+  reschedulePickup
 }) {
   if (role !== 'DONOR') return null;
 
@@ -66,7 +68,7 @@ export default function DonorFeatures({
         <label>First donation date
           <input
             type="date"
-            min={new Date().toISOString().slice(0, 10)}
+            min={localDate()}
             required
             value={recurringForm.startDate}
             onChange={event => setRecurringForm({ ...recurringForm, startDate: event.target.value })}
@@ -167,6 +169,7 @@ export default function DonorFeatures({
                     <p>{activePickup.address}</p>
                     <small>{activePickup.preferredDate} at {activePickup.preferredTime}</small>
                   </div>
+                  <PickupEditor pickup={activePickup} onSave={reschedulePickup} busy={donorLoading}/>
                   <button disabled={donorLoading} onClick={() => cancelPickup(activePickup.id)}>Cancel pickup</button>
                 </div>
                 : <form onSubmit={event => createPickup(donation.id, event)}>
@@ -183,7 +186,7 @@ export default function DonorFeatures({
                   <label>Preferred date
                     <input
                       type="date"
-                      min={new Date().toISOString().slice(0, 10)}
+                      min={localDate()}
                       required
                       value={form.preferredDate}
                       onChange={event => setPickupForms({
