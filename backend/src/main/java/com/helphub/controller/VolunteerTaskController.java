@@ -7,6 +7,7 @@ import com.helphub.repository.VolunteerTaskRepository;
 import com.helphub.service.NgoNotificationService;
 import com.helphub.service.VolunteerCertificateGenerator;
 import com.helphub.validation.VolunteerTaskInput;
+import com.helphub.validation.VolunteerTaskWorkflow;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -119,9 +120,13 @@ public class VolunteerTaskController {
             @RequestParam String status,
             Principal principal) {
         AppUser actor = user(principal);
-        VolunteerTask task = "VOLUNTEER".equals(actor.getRole())
-                ? updateableTask(id)
-                : task(id);
+        if (!"VOLUNTEER".equals(actor.getRole()) && !"ADMIN".equals(actor.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (!VolunteerTaskWorkflow.supported(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown task status.");
+        }
+        VolunteerTask task = updateableTask(id);
         if ("VOLUNTEER".equals(actor.getRole())) {
             if (!actor.getEmail().equals(task.getVolunteerEmail())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -144,6 +149,13 @@ public class VolunteerTaskController {
                     saved,
                     "Task #" + saved.getId() + " is now " + status.toLowerCase() + ".");
             return saved;
+        }
+        if (task.getVolunteerEmail() != null || task.getAssignedNgoEmail() != null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Assigned tasks must be updated by the assigned volunteer.");
+        }
+        if (!VolunteerTaskWorkflow.administratorTransition(task.getStatus(), status)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid task status transition.");
         }
         task.setStatus(status);
         return tasks.save(task);
