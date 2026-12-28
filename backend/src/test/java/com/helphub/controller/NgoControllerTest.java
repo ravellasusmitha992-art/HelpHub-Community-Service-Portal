@@ -97,6 +97,19 @@ class NgoControllerTest {
     }
 
     @Test
+    void campaignCreationDoesNotUseClientOwnershipOrStatus() {
+        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL,"NGO")));
+        when(campaigns.save(any(Campaign.class))).thenAnswer(invocation->invocation.getArgument(0));
+        Campaign submitted=new Campaign();
+        submitted.setTitle(" Drive ");submitted.setDescription("Details");submitted.setLocation("Guntur");
+        submitted.setStartDate(LocalDate.now());submitted.setEndDate(LocalDate.now().plusDays(1));
+        submitted.setCreatedByNgoEmail("other@example.test");submitted.setStatus("COMPLETED");
+        Campaign created=controller.createCampaign(submitted,principal(NGO_EMAIL));
+        assertNotSame(submitted,created);assertEquals(NGO_EMAIL,created.getCreatedByNgoEmail());
+        assertEquals("ACTIVE",created.getStatus());assertEquals("Drive",created.getTitle());
+    }
+
+    @Test
     void analyticsAggregateActualRequestsDonationsAndAssignedTasks() {
         when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
         HelpRequest approved = new HelpRequest();
