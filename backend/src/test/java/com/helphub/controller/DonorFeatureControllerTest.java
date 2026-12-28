@@ -135,6 +135,16 @@ class DonorFeatureControllerTest {
         org.mockito.Mockito.verify(donations,org.mockito.Mockito.never()).save(any(Donation.class));
     }
 
+    @Test void dateEligibleUpcomingCampaignAcceptsContribution() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+        Campaign campaign=spy(new Campaign());when(campaign.getId()).thenReturn(21L);
+        campaign.setStatus("UPCOMING");campaign.setStartDate(LocalDate.now());campaign.setEndDate(LocalDate.now().plusDays(1));
+        campaign.setTitle("Drive");campaign.setCreatedByNgoEmail("ngo@example.test");
+        when(campaigns.findLockedById(21L)).thenReturn(Optional.of(campaign));
+        when(donations.save(any(Donation.class))).thenAnswer(invocation->invocation.getArgument(0));
+        assertEquals(21L,controller.contribute(21L,new CampaignContributionRequest(new BigDecimal("25.00"),false),principal(DONOR_EMAIL)).getCampaignId());
+    }
+
     private AppUser donor() {
         AppUser donor = new AppUser();
         donor.setEmail(DONOR_EMAIL);
