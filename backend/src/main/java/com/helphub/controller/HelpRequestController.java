@@ -1,6 +1,7 @@
 package com.helphub.controller;
 
 import com.helphub.model.AppUser;
+import com.helphub.dto.HelpRequestUpdate;
 import com.helphub.model.HelpRequest;
 import com.helphub.repository.AppUserRepository;
 import com.helphub.repository.HelpRequestRepository;
@@ -87,6 +88,25 @@ public class HelpRequestController {
                     "A new " + saved.getCategory() + " help request is available for review.");
         }
         return saved;
+    }
+
+    @PatchMapping("/{id}/details")
+    @Transactional
+    public HelpRequest update(@PathVariable Long id,@RequestBody HelpRequestUpdate details,Principal principal) {
+        AppUser actor=user(principal);
+        if(!"USER".equals(actor.getRole()))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        HelpRequest request=requests.findLockedById(id)
+                .filter(item->actor.getEmail().equals(item.getRequesterEmail()))
+                .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if(!HelpRequestWorkflow.requesterCanCancel(request.getStatus(),request.getManagedByNgoEmail(),request.getAssignedVolunteerEmail())){
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Only unassigned pending requests can be edited.");
+        }
+        if(details==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Request details are required.");
+        final HelpRequestUpdate input;
+        try{input=details.validated();}catch(IllegalArgumentException invalid){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,invalid.getMessage());}
+        request.setCategory(input.category());request.setDescription(input.description());
+        request.setLocation(input.location());request.setPriority(input.priority());
+        return requests.save(request);
     }
 
     @PatchMapping("/{id}/cancel")
