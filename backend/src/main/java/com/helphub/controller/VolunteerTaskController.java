@@ -6,6 +6,7 @@ import com.helphub.repository.AppUserRepository;
 import com.helphub.repository.VolunteerTaskRepository;
 import com.helphub.service.NgoNotificationService;
 import com.helphub.service.VolunteerCertificateGenerator;
+import com.helphub.validation.VolunteerTaskInput;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -66,24 +67,32 @@ public class VolunteerTaskController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
 
-        task.setVolunteerEmail(null);
-        task.setAssignedNgoEmail(null);
-        task.setHelpRequestId(null);
-        task.setAssignedAt(null);
-        task.setStartedAt(null);
-        task.setCompletedAt(null);
-        task.setStatus("AVAILABLE");
-        String volunteerName = task.getVolunteerName() == null ? "" : task.getVolunteerName().trim();
-        task.setVolunteerName(volunteerName.isEmpty() ? null : volunteerName);
-        if (!volunteerName.isEmpty()) {
-            List<AppUser> matches = users.findByFullNameAndRole(volunteerName, "VOLUNTEER");
+        if (task == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Task details are required.");
+        }
+        final VolunteerTaskInput input;
+        try {
+            input = VolunteerTaskInput.from(task.getTitle(), task.getDescription(), task.getLocation(), task.getVolunteerName());
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage());
+        }
+        VolunteerTask created = new VolunteerTask();
+        created.setTitle(input.title());
+        created.setDescription(input.description());
+        created.setLocation(input.location());
+        created.setStatus("AVAILABLE");
+        if (!input.volunteerName().isEmpty()) {
+            List<AppUser> matches = users.findByFullNameAndRole(input.volunteerName(), "VOLUNTEER");
             if (matches.size() == 1) {
-                task.setVolunteerEmail(matches.get(0).getEmail());
-                task.setStatus("ASSIGNED");
-                task.setAssignedAt(Instant.now());
+                created.setVolunteerName(matches.get(0).getFullName());
+                created.setVolunteerEmail(matches.get(0).getEmail());
+                created.setStatus("ASSIGNED");
+                created.setAssignedAt(Instant.now());
+            } else {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a uniquely named registered volunteer or leave the task unassigned.");
             }
         }
-        return tasks.save(task);
+        return tasks.save(created);
     }
 
     @PostMapping("/{id}/accept")
