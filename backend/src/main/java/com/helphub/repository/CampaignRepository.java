@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.time.LocalDate;
 
 public interface CampaignRepository extends JpaRepository<Campaign, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Campaign> findByCreatedByNgoEmailOrderByStartDateDesc(String createdByNgoEmail);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Campaign> findByIdAndCreatedByNgoEmail(Long id, String createdByNgoEmail);
