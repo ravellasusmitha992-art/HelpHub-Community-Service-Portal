@@ -3,6 +3,14 @@ export function apiBase(value) {
   return (configured || 'http://localhost:8080/api').replace(/\/+$/, '');
 }
 
+export class ApiError extends Error {
+  constructor(message,status) {
+    super(message);
+    this.name='ApiError';
+    this.status=status;
+  }
+}
+
 export async function readApiResponse(response) {
   let data;
   try {
@@ -13,7 +21,7 @@ export async function readApiResponse(response) {
   if (!response.ok) {
     const detail = typeof data?.message === 'string' && data.message.trim()
       ? data.message : 'Request failed (HTTP ' + response.status + ').';
-    throw new Error(detail);
+    throw new ApiError(detail,response.status);
   }
   if (data === null && response.status !== 204) {
     throw new Error('The server returned an invalid response.');
