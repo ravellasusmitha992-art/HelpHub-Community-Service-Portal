@@ -12,7 +12,7 @@ export function donationHistory(donations, {status='ALL',type='ALL',query=''} = 
   });
 }
 
-function csvField(value) {
+export function csvField(value) {
   let text = String(value ?? '');
   if (/^[\s\uFEFF]*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text)) text = "'" + text;
   return '"' + text.replaceAll('"','""') + '"';
