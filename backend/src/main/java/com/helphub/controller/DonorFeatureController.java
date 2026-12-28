@@ -142,17 +142,34 @@ public class DonorFeatureController {
     @Transactional
     public DonationPickup cancelPickup(@PathVariable Long pickupId, Principal principal) {
         AppUser donor = requireDonor(principal);
-        DonationPickup pickup = pickups.findById(pickupId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!donor.getEmail().equals(pickup.getDonorEmail())) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+        DonationPickup pickup = ownedPickup(pickupId, donor);
         if (!"SCHEDULED".equals(pickup.getStatus())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Only scheduled pickups can be cancelled.");
         }
         pickup.setStatus("CANCELLED");
         return pickups.save(pickup);
+    }
+
+    @PatchMapping("/pickups/{pickupId}/reschedule")
+    @Transactional
+    public DonationPickup reschedulePickup(@PathVariable Long pickupId,
+            @RequestBody DonationPickupRequest request, Principal principal) {
+        AppUser donor = requireDonor(principal);
+        DonationPickup pickup = ownedPickup(pickupId, donor);
+        if (!"SCHEDULED".equals(pickup.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled pickups can be changed.");
+        }
+        PickupInput input = pickupInput(request);
+        pickup.setAddress(input.address());
+        pickup.setPreferredDate(input.date());
+        pickup.setPreferredTime(input.time());
+        return pickups.save(pickup);
+    }
+
+    private DonationPickup ownedPickup(Long id, AppUser donor) {
+        return pickups.findByIdAndDonorEmail(id, donor.getEmail())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     private PickupInput pickupInput(DonationPickupRequest request) {
