@@ -24,3 +24,8 @@ export function saveSession(value, storage = () => globalThis.localStorage) {
   try { storage().setItem(key,JSON.stringify({token,fullName,email,role})); }
   catch { /* Login remains usable when browser storage is unavailable. */ }
 }
+
+export function clearSession(storage = () => globalThis.localStorage) {
+  try { storage().removeItem(key); }
+  catch { /* Always allow the in-memory session to end. */ }
+}
