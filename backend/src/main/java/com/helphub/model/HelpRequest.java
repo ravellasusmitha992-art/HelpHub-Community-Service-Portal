@@ -15,6 +15,8 @@ public class HelpRequest {
     private String description;
     private String location;
     private String status = "PENDING";
+    @Column(length = 10)
+    private String priority = "MEDIUM";
     private String requesterEmail;
     private String managedByNgoEmail;
     private String assignedVolunteerEmail;
@@ -69,6 +71,14 @@ public class HelpRequest {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getPriority() {
+        return priority == null || priority.isBlank() ? "MEDIUM" : priority;
+    }
+
+    public void setPriority(String priority) {
+        this.priority = priority;
     }
 
     public String getRequesterEmail() {
