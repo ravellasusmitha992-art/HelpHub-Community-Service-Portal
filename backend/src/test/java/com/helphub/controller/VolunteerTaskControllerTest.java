@@ -88,6 +88,7 @@ class VolunteerTaskControllerTest {
     void volunteerCanAcceptOnlyAnAvailableTask() {
         VolunteerTask available = task("AVAILABLE", null);
         when(tasks.findLockedById(4L)).thenReturn(Optional.of(available));
+        when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER")).thenReturn(Optional.of(volunteer));
         when(tasks.save(available)).thenReturn(available);
 
         VolunteerTask accepted = controller.accept(4L, principal(VOLUNTEER_EMAIL));

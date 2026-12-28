@@ -7,6 +7,7 @@ import com.helphub.repository.VolunteerTaskRepository;
 import com.helphub.service.NgoNotificationService;
 import com.helphub.service.VolunteerCertificateGenerator;
 import com.helphub.validation.VolunteerTaskInput;
+import com.helphub.validation.VolunteerAvailability;
 import com.helphub.validation.VolunteerTaskWorkflow;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -62,6 +63,7 @@ public class VolunteerTaskController {
     }
 
     @PostMapping
+    @Transactional
     public VolunteerTask add(@RequestBody VolunteerTask task, Principal principal) {
         AppUser creator = user(principal);
         if (!"ADMIN".equals(creator.getRole())) {
@@ -85,8 +87,9 @@ public class VolunteerTaskController {
         if (!input.volunteerName().isEmpty()) {
             List<AppUser> matches = users.findByFullNameAndRole(input.volunteerName(), "VOLUNTEER");
             if (matches.size() == 1) {
-                created.setVolunteerName(matches.get(0).getFullName());
-                created.setVolunteerEmail(matches.get(0).getEmail());
+                AppUser available = availableVolunteer(matches.get(0).getEmail());
+                created.setVolunteerName(available.getFullName());
+                created.setVolunteerEmail(available.getEmail());
                 created.setStatus("ASSIGNED");
                 created.setAssignedAt(Instant.now());
             } else {
@@ -104,6 +107,7 @@ public class VolunteerTaskController {
         if (!"AVAILABLE".equals(task.getStatus()) || task.getVolunteerEmail() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This task is not available to accept.");
         }
+        volunteer = availableVolunteer(volunteer.getEmail());
         task.setVolunteerEmail(volunteer.getEmail());
         task.setVolunteerName(volunteer.getFullName());
         task.setAssignedAt(Instant.now());
@@ -204,6 +208,15 @@ public class VolunteerTaskController {
         return tasks.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
+
+    private AppUser availableVolunteer(String email) {
+    AppUser volunteer = users.findLockedByEmailAndRole(email, "VOLUNTEER")
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Volunteer is no longer available."));
+    if (tasks.existsByVolunteerEmailAndStatusIn(email, VolunteerAvailability.ACTIVE)) {
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Complete the current task before accepting another.");
+    }
+    return volunteer;
+}
 
     private AppUser requireVolunteer(Principal principal) {
         AppUser actor = user(principal);
