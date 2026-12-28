@@ -5,6 +5,7 @@ import com.helphub.dto.NgoVolunteerSummary;
 import com.helphub.model.*;
 import com.helphub.repository.*;
 import com.helphub.validation.CampaignInput;
+import com.helphub.validation.CampaignWindow;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -119,6 +120,7 @@ public class NgoController {
     }
 
     @GetMapping("/campaigns")
+    @Transactional
     public List<Campaign> campaigns(Principal principal) {
         AppUser ngo = requireNgo(principal);
         List<Campaign> ownCampaigns =
@@ -152,6 +154,7 @@ public class NgoController {
     }
 
     @PatchMapping("/campaigns/{id}/status")
+    @Transactional
     public Campaign updateCampaignStatus(
             @PathVariable Long id,
             @RequestParam String status,
@@ -266,11 +269,7 @@ public class NgoController {
     }
 
     private String initialCampaignStatus(Campaign campaign) {
-        LocalDate today = LocalDate.now();
-        if (campaign.getEndDate().isBefore(today)) {
-            return "COMPLETED";
-        }
-        return campaign.getStartDate().isAfter(today) ? "UPCOMING" : "ACTIVE";
+        return CampaignWindow.initialStatus(campaign.getStartDate(),campaign.getEndDate(),LocalDate.now());
     }
 
     private void refreshCampaignStatus(Campaign campaign) {

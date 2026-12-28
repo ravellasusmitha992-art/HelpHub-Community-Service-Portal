@@ -12,6 +12,7 @@ import com.helphub.repository.DonationPickupRepository;
 import com.helphub.repository.DonationRepository;
 import com.helphub.service.NgoNotificationService;
 import com.helphub.validation.DonationRules;
+import com.helphub.validation.CampaignWindow;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -52,8 +53,8 @@ public class DonorFeatureController {
         requireDonor(principal);
         LocalDate today = LocalDate.now();
         return campaigns
-                .findByStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDateAsc(
-                        "ACTIVE", today, today);
+                .findByStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDateAsc(
+                        List.of("ACTIVE","UPCOMING"), today, today);
     }
 
     @PostMapping("/campaigns/{campaignId}/contributions")
@@ -66,12 +67,10 @@ public class DonorFeatureController {
         if (contribution == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A contribution amount is required.");
         }
-        Campaign campaign = campaigns.findById(campaignId)
+        Campaign campaign = campaigns.findLockedById(campaignId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         LocalDate today = LocalDate.now();
-        if (!"ACTIVE".equals(campaign.getStatus())
-                || campaign.getStartDate().isAfter(today)
-                || campaign.getEndDate().isBefore(today)) {
+        if (!CampaignWindow.isOpen(campaign.getStatus(),campaign.getStartDate(),campaign.getEndDate(),today)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This campaign is not active.");
         }
         BigDecimal amount = contribution.amount();
