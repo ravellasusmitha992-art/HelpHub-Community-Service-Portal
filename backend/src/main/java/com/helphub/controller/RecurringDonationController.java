@@ -7,6 +7,8 @@ import com.helphub.repository.AppUserRepository;
 import com.helphub.repository.RecurringDonationRepository;
 import com.helphub.service.RecurringDonationService;
 import com.helphub.validation.DonationRules;
+import com.helphub.validation.RecurringDates;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -87,6 +89,7 @@ public class RecurringDonationController {
     }
 
     @PatchMapping("/{id}/status")
+    @Transactional
     public RecurringDonation status(
             @PathVariable Long id,
             @RequestParam String status,
@@ -102,6 +105,10 @@ public class RecurringDonationController {
         if (!valid) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Invalid recurring donation status change.");
+        }
+        if ("ACTIVE".equals(status)) {
+            schedule.setNextScheduledDate(RecurringDates.nextFuture(
+                    schedule.getNextScheduledDate(),schedule.getFrequency(),LocalDate.now()));
         }
         schedule.setStatus(status);
         return recurringDonationService.save(schedule);
