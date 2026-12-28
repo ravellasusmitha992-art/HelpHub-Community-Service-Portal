@@ -14,4 +14,4 @@ JDK 17+, Maven 3.8+, Node.js 18+, MySQL 8+.
 Roles allowed for self-registration: USER, VOLUNTEER, DONOR, NGO. Admin must be provisioned separately.
 
 ## Notes
-This is a complete academic starter, not production-ready. The JWT key is a development placeholder and must be replaced with a strong environment secret before deployment. Add fine-grained role/ownership authorization, email verification, password reset, audit logging and tests before real-world use. Donation entries record contributions; no payment gateway is connected.
+This is a complete academic starter, not production-ready. Set HELPHUB_JWT_SECRET to a strong secret of at least 32 UTF-8 bytes for stable deployments. With no configured secret, a random key is generated for local development and sessions expire on restart. Add fine-grained role/ownership authorization, email verification, password reset, audit logging and tests before real-world use. Donation entries record contributions; no payment gateway is connected.
