@@ -1,6 +1,7 @@
 package com.helphub.controller;
 
 import com.helphub.dto.NgoReport;
+import com.helphub.dto.CampaignContributionSummary;
 import com.helphub.dto.NgoVolunteerSummary;
 import com.helphub.model.*;
 import com.helphub.repository.*;
@@ -176,6 +177,15 @@ public class NgoController {
         }
         campaign.setStatus(status);
         return campaigns.save(campaign);
+    }
+
+    @GetMapping("/campaigns/contributions")
+    public List<CampaignContributionSummary> campaignContributions(Principal principal) {
+        AppUser ngo=requireNgo(principal);
+        List<Donation> assigned=donations.findByNgoEmail(ngo.getEmail());
+        return campaigns.findByCreatedByNgoEmailOrderByStartDateDesc(ngo.getEmail()).stream()
+                .map(campaign -> CampaignContributionSummary.from(campaign.getId(),assigned))
+                .toList();
     }
 
     @GetMapping("/reports")

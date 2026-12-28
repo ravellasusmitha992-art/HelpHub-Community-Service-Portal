@@ -10,3 +10,4 @@
 .history-status{font-weight:600;font-size:.8rem;overflow-wrap:anywhere}
 
 .history-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.campaign-contributions{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}.campaign-contributions dt{font-size:.8rem;color:#626b78}.campaign-contributions dd{margin:4px 0;font-weight:700}
