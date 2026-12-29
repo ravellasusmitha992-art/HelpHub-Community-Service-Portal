@@ -24,7 +24,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/tasks")
-@CrossOrigin(origins = "http://localhost:5173")
 public class VolunteerTaskController {
 
     private final VolunteerTaskRepository tasks;
@@ -53,7 +52,8 @@ public class VolunteerTaskController {
                 visible.addAll(tasks.findByAssignedNgoEmail(actor.getEmail()));
                 return visible;
             }
-            return tasks.findAll();
+            if ("ADMIN".equals(actor.getRole())) return tasks.findAll();
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This role cannot view volunteer task records.");
         }
         migrateUniqueNamedAssignments(actor);
         List<VolunteerTask> visibleTasks =

@@ -8,6 +8,7 @@ import com.helphub.repository.*;
 import com.helphub.validation.CampaignInput;
 import com.helphub.validation.CampaignWindow;
 import com.helphub.validation.VolunteerAvailability;
+import com.helphub.validation.VolunteerTaskInput;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -25,7 +26,6 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/ngo")
-@CrossOrigin(origins = "http://localhost:5173")
 public class NgoController {
 
 
@@ -79,7 +79,7 @@ public class NgoController {
         AppUser ngo = requireNgo(principal);
         HelpRequest request = requests.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!ngo.getEmail().equals(request.getManagedByNgoEmail())) {
+        if (request.getManagedByNgoEmail() != null && !ngo.getEmail().equals(request.getManagedByNgoEmail())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         if (!"APPROVED".equals(request.getStatus())
@@ -88,6 +88,7 @@ public class NgoController {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Only an unassigned approved request can receive a volunteer.");
         }
+        if (body == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a registered volunteer.");
         AppUser volunteer = availableVolunteer(body.get("volunteerEmail"));
         VolunteerTask task = new VolunteerTask();
         task.setTitle(request.getCategory() + " support");
@@ -96,6 +97,7 @@ public class NgoController {
         task.setHelpRequestId(request.getId());
         assign(task, volunteer, ngo);
         VolunteerTask saved = tasks.save(task);
+        request.setManagedByNgoEmail(ngo.getEmail());
         request.setAssignedVolunteerEmail(volunteer.getEmail());
         requests.save(request);
         return saved;
@@ -112,11 +114,32 @@ public class NgoController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!"AVAILABLE".equals(task.getStatus())
                 || task.getVolunteerEmail() != null
-                || task.getAssignedNgoEmail() != null) {
+                || (task.getAssignedNgoEmail() != null && !ngo.getEmail().equals(task.getAssignedNgoEmail()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This task is not available to assign.");
         }
+        if (body == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a registered volunteer.");
         AppUser volunteer = availableVolunteer(body.get("volunteerEmail"));
         assign(task, volunteer, ngo);
+        return tasks.save(task);
+    }
+
+    @PostMapping("/programs")
+    @Transactional
+    public VolunteerTask createProgram(@RequestBody VolunteerTask submitted, Principal principal) {
+        AppUser ngo = requireNgo(principal);
+        if (submitted == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Program details are required.");
+        final VolunteerTaskInput input;
+        try {
+            input = VolunteerTaskInput.from(submitted.getTitle(), submitted.getDescription(), submitted.getLocation(), null);
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage());
+        }
+        VolunteerTask task = new VolunteerTask();
+        task.setTitle(input.title());
+        task.setDescription(input.description());
+        task.setLocation(input.location());
+        task.setAssignedNgoEmail(ngo.getEmail());
+        task.setStatus("AVAILABLE");
         return tasks.save(task);
     }
 
@@ -253,6 +276,7 @@ public class NgoController {
     private List<HelpRequest> requestsFor(AppUser ngo) {
         List<HelpRequest> visible =
                 new ArrayList<>(requests.findByStatusAndManagedByNgoEmailIsNull("PENDING"));
+        visible.addAll(requests.findByStatusAndManagedByNgoEmailIsNull("APPROVED"));
         visible.addAll(requests.findByManagedByNgoEmail(ngo.getEmail()));
         return visible;
     }
@@ -268,6 +292,7 @@ public class NgoController {
     }
 
     private AppUser availableVolunteer(String email) {
+        if (email == null || email.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a registered volunteer.");
         AppUser volunteer = users.findLockedByEmailAndRole(email, "VOLUNTEER")
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Choose a registered volunteer."));

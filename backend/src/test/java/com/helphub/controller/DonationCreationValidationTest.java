@@ -33,11 +33,17 @@ class DonationCreationValidationTest {
         assertNull(saved.getNgoEmail());assertNull(saved.getCampaignId());
         assertEquals("PENDING",saved.getStatus());
     }
-    @Test void validatesMoneyForEverySubmittingRole() {
-        role("USER");
+    @Test void validatesMoneyForDonor() {
+        role("DONOR");
         Donation input=new Donation();input.setDonationType("Money");input.setItemOrAmount("1.001");
         assertEquals(400,assertThrows(ResponseStatusException.class,
                 ()->controller.add(input,()->"actor@example.test")).getStatusCode().value());
+        verifyNoInteractions(donations,notifications);
+    }
+    @Test void communityMemberCannotSubmitDonorRecord() {
+        role("USER");
+        assertEquals(403,assertThrows(ResponseStatusException.class,
+                ()->controller.add(new Donation(),()->"actor@example.test")).getStatusCode().value());
         verifyNoInteractions(donations,notifications);
     }
 }

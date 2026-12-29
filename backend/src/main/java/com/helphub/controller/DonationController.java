@@ -21,7 +21,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/donations")
-@CrossOrigin(origins = "http://localhost:5173")
 public class DonationController {
 
     private final DonationRepository donations;
@@ -60,6 +59,9 @@ public class DonationController {
     @Transactional
     public Donation add(@RequestBody Donation donation, Principal principal) {
         AppUser actor = user(principal);
+        if (!"DONOR".equals(actor.getRole()) && !"ADMIN".equals(actor.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Use a donor account to record donations.");
+        }
         if (donation == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Donation details are required.");
         }
@@ -98,6 +100,20 @@ public class DonationController {
                 "New donation",
                 "A new " + saved.getDonationType() + " donation is available for review.");
         return saved;
+    }
+
+    @PatchMapping("/{id}/claim")
+    @Transactional
+    public Donation claim(@PathVariable Long id, Principal principal) {
+        AppUser actor = user(principal);
+        if (!"NGO".equals(actor.getRole())) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        Donation donation = donations.findLockedById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (donation.getNgoEmail() != null || !"APPROVED".equals(donation.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only unassigned approved donations can be claimed.");
+        }
+        donation.setNgoEmail(actor.getEmail());
+        return donations.save(donation);
     }
 
     @PatchMapping("/{id}/status")

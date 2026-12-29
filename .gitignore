@@ -3,3 +3,11 @@ frontend/node_modules/
 frontend/dist/
 .env
 *.log
+
+backend/data/
+backend/*.mv.db
+backend/*.trace.db
+frontend/playwright-report/
+frontend/test-results/
+.env
+.env.local

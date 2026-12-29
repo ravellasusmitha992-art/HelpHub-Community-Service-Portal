@@ -21,7 +21,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/requests")
-@CrossOrigin(origins = "http://localhost:5173")
 public class HelpRequestController {
 
     private final HelpRequestRepository requests;
@@ -44,10 +43,12 @@ public class HelpRequestController {
             if ("USER".equals(actor.getRole())) {
                 return requests.findByRequesterEmail(actor.getEmail());
             }
-            return requests.findAll();
+            if ("ADMIN".equals(actor.getRole())) return requests.findAll();
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This role cannot view help request records.");
         }
         List<HelpRequest> visible = new ArrayList<>(
                 requests.findByStatusAndManagedByNgoEmailIsNull("PENDING"));
+        visible.addAll(requests.findByStatusAndManagedByNgoEmailIsNull("APPROVED"));
         visible.addAll(requests.findByManagedByNgoEmail(actor.getEmail()));
         return visible;
     }
@@ -56,6 +57,7 @@ public class HelpRequestController {
     @Transactional
     public HelpRequest add(@RequestBody HelpRequest request, Principal principal) {
         AppUser actor = user(principal);
+        if (!"USER".equals(actor.getRole())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only community members can raise help requests.");
         if (request == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request details are required.");
         }
@@ -147,14 +149,13 @@ public class HelpRequestController {
         if ("CANCELLED".equals(request.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cancelled requests cannot be reopened.");
         }
+        if (!HelpRequestWorkflow.ngoTransition(request.getStatus(), status)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid help request status transition.");
+        }
         if ("NGO".equals(actor.getRole())) {
             if (request.getManagedByNgoEmail() != null
                     && !actor.getEmail().equals(request.getManagedByNgoEmail())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-            }
-            if (!HelpRequestWorkflow.ngoTransition(request.getStatus(), status)) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT, "Invalid help request status transition.");
             }
             request.setManagedByNgoEmail(actor.getEmail());
         }

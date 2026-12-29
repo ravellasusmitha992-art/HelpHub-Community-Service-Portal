@@ -28,7 +28,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/donor")
-@CrossOrigin(origins = "http://localhost:5173")
 public class DonorFeatureController {
 
     private final AppUserRepository users;

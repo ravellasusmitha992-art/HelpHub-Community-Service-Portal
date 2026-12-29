@@ -24,7 +24,7 @@ public record DonationView(
                 hideIdentity ? "Anonymous donor" : donation.getDonorName(),
                 donation.getDonationType(),
                 donation.getItemOrAmount(),
-                hideIdentity ? null : donation.getDonorEmail(),
+                authorizedProcessing ? donation.getDonorEmail() : null,
                 donation.getNgoEmail(),
                 donation.getCampaignId(),
                 donation.isAnonymous(),

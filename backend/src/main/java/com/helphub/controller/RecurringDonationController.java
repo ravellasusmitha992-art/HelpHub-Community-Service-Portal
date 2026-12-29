@@ -21,7 +21,6 @@ import java.util.Set;
 
 @RestController
 @RequestMapping("/api/donor/recurring")
-@CrossOrigin(origins = "http://localhost:5173")
 public class RecurringDonationController {
 
     private final AppUserRepository users;

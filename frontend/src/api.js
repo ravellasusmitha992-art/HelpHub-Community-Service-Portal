@@ -1,6 +1,6 @@
 export function apiBase(value) {
   const configured = typeof value === 'string' ? value.trim() : '';
-  return (configured || 'http://localhost:8080/api').replace(/\/+$/, '');
+  return (configured || '/api').replace(/\/+$/, '');
 }
 
 export class ApiError extends Error {
@@ -33,6 +33,14 @@ export async function requestJson(base, path, options = {}, token = '', fetcher 
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', 'Bearer ' + token);
-  const response = await fetcher(base + path, {...options, headers});
+  let response;
+  try {
+    const signal=options.signal||AbortSignal.timeout(20000);
+    response=await fetcher(base+path,{...options,headers,signal});
+  } catch(error) {
+    if(error.name==='TimeoutError')throw new Error('The server took too long to respond. Please retry.');
+    if(error.name==='AbortError')throw error;
+    throw new Error('Cannot reach the HelpHub server. Check that the backend is running and retry.');
+  }
   return readApiResponse(response);
 }
