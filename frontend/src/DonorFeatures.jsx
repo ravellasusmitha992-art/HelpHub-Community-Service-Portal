@@ -42,7 +42,7 @@ export default function DonorFeatures({
 
   if (tab === 'Recurring Donations') {
     return <>
-      <h2>Recurring donations</h2>
+      <h2>My recurring donations</h2>
       <form onSubmit={createRecurring}>
         <select
           value={recurringForm.donationType}
