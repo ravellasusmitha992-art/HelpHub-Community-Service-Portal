@@ -19,7 +19,7 @@ export default function DonationHistory({donations,onWithdraw,busy=false}) {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <>
-    <h2>Donation history</h2>
+    <h2>My donation history</h2>
     <div className="history-filters">
       <label>Search<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Donation, item or reference"/></label>
       <label>Status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="ALL">All statuses</option>{statuses.map(s=><option key={s}>{s}</option>)}</select></label>
