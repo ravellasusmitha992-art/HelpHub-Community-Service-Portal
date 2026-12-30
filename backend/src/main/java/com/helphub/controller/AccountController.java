@@ -30,6 +30,7 @@ public class AccountController {
         final String name;
         try{name=InputRules.required(input.fullName(),"Full name",255);}
         catch(IllegalArgumentException e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,e.getMessage());}
+        if(name.length()<2)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Full name must contain at least 2 characters.");
         AppUser locked=users.findLockedByEmailAndRole(actor.getEmail(),actor.getRole())
             .orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         locked.setFullName(name);
