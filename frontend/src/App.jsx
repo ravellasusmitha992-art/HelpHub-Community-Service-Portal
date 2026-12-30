@@ -6,6 +6,7 @@ import {publicRoute} from './publicRoutes.js';
 import DonationHistory from './DonationHistory.jsx';
 import NgoPickups from './NgoPickups.jsx';
 import AccountSettings from './AccountSettings.jsx';
+import InsightsPage from './insights/InsightsPage.jsx';
 import CampaignContributions from './CampaignContributions.jsx';
 import NotificationInbox from './NotificationInbox.jsx';
 import PortalShell from './PortalShell.jsx';
@@ -40,10 +41,10 @@ export default function App() {
 function Workspace({user,logout,onProfile}) {
   const role=user.role;
   const navigation={ADMIN:['Overview','Help Requests','Donations','Volunteer Tasks','Create Task','Reports'],USER:['Overview','Raise Request','My Requests'],DONOR:['Overview','Make Donation','Donation History','Recurring Donations','Campaigns','Pickup Scheduling'],VOLUNTEER:['Overview','Available Tasks','My Tasks','Activity History'],NGO:['Overview','Community Requests','Donations','Pickups','Volunteers','Programs','Campaigns','Reports','Notifications']};
-  const nav=navigation[role]||['Overview'];
+  const nav=[...(navigation[role]||['Overview']), 'Insights'];
   const [tab,T]=useState('Overview');
   const [req,R]=useState([]),[don,D]=useState([]),[tasks,Q]=useState([]);
-  const [campaigns,CAM]=useState([]),[campaignMetrics,CM]=useState([]),[volunteers,VOL]=useState([]),[ngoReport,NR]=useState(null),[ngoNotifications,NN]=useState([]);
+  const [campaigns,CAM]=useState([]),[campaignMetrics,CM]=useState([]),[volunteers,VOL]=useState([]),[ngoReport,NR]=useState(null),[ngoNotifications,NN]=useState([]),[ngoPickups,NP]=useState([]);
   const [recurringDonations,RD]=useState([]),[activeCampaigns,AC]=useState([]),[donorPickups,DP]=useState([]);
   const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(null);
   const loadSequence=useRef(0),mutationLock=useRef(false);
@@ -68,7 +69,7 @@ function Workspace({user,logout,onProfile}) {
     if(['USER','ADMIN','NGO'].includes(role))sources.push(['/requests',R]);
     if(['DONOR','ADMIN','NGO'].includes(role))sources.push(['/donations',D]);
     if(['VOLUNTEER','ADMIN','NGO'].includes(role))sources.push(['/tasks',Q]);
-    if(role==='NGO')sources.push(['/ngo/campaigns',CAM],['/ngo/campaigns/contributions',CM],['/ngo/volunteers',VOL],['/ngo/reports',NR],['/ngo/notifications',NN]);
+    if(role==='NGO')sources.push(['/ngo/campaigns',CAM],['/ngo/campaigns/contributions',CM],['/ngo/volunteers',VOL],['/ngo/reports',NR],['/ngo/notifications',NN],['/ngo/pickups',NP]);
     if(role==='DONOR')sources.push(['/donor/recurring',RD],['/donor/campaigns',AC],['/donor/pickups',DP]);
     const results=await Promise.allSettled(sources.map(([path])=>call(path)));
     if(sequence!==loadSequence.current)return;
@@ -128,6 +129,7 @@ function Workspace({user,logout,onProfile}) {
     {role==='VOLUNTEER'&&['Overview','Activity History'].includes(tab)&&<VolunteerActivity tasks={tasks} email={user.email} exportEnabled={tab==='Activity History'}/>}
     {role==='NGO'&&tab==='Programs'&&<ProgramsPage tasks={tasks} email={user.email} onCreate={createProgram} navigate={navigate} loading={loading}/>}
     {role==='ADMIN'&&tab==='Reports'&&<ReportsPage requests={req} donations={don} tasks={tasks}/>}
+    {tab==='Insights'&&<InsightsPage user={user} snapshot={{requests:req,donations:don,tasks,campaigns:role==='DONOR'?activeCampaigns:campaigns,recurring:recurringDonations,pickups:role==='DONOR'?donorPickups:ngoPickups,notifications:ngoNotifications,volunteers}} loading={loading} loadError={loadError}/>}
     {tab==='Account'&&<AccountSettings user={user} call={call} onProfile={onProfile}/>}
     {role==='NGO'&&tab==='Pickups'&&<NgoPickups call={call} onCollected={load}/>}
     {role==='NGO'&&tab==='Notifications'&&<NotificationInbox notifications={ngoNotifications} busy={loading||busy} markRead={id=>patch(`/ngo/notifications/${id}/read`,'Notification marked as read.')} markAll={()=>patch('/ngo/notifications/read-all','Notifications marked as read.')}/>}
