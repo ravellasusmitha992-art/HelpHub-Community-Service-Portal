@@ -17,7 +17,7 @@ export default function ProgramsPage({tasks,email,onCreate,navigate,loading}){
         <button className="primary" disabled={busy||loading}>{busy?'Publishing…':'Publish program'}</button>
       </form>
     </section>
-    <section className="panel"><div className="panel-heading"><h2>Your programs and assignments</h2><button className="secondary" onClick={()=>navigate('Volunteers')}>Assign volunteers →</button></div>
+    <section className="panel"><div className="panel-heading"><h2>My programs and assignments</h2><button className="secondary" onClick={()=>navigate('Volunteers')}>Assign volunteers →</button></div>
       {loading?<p>Loading programs…</p>:own.length===0?<div className="empty-state"><strong>No programs yet</strong><p>Create an opportunity to get started.</p></div>:own.map(task=><article key={task.id} className="item"><div><strong>{task.title}</strong><p>{task.location}</p><small>{task.volunteerName||'Unassigned'}</small></div><Status value={task.status}/></article>)}
     </section>
   </div>;
