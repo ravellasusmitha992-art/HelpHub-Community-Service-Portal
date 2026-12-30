@@ -119,3 +119,8 @@ npm run preview
 
 The production build is written to `frontend/dist/`. The included GitHub Actions
 workflow runs backend tests, frontend tests and the frontend build.
+
+
+## Insights and reporting
+
+The **Insights** dashboard includes 64 role-aware reports, date filters, comparison charts and aggregate CSV exports. See [Insights update](docs/INSIGHTS_UPDATE.md) for usage and calculation details.

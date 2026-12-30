@@ -8,7 +8,7 @@ test('role summaries count only relevant records',()=>{
  assert.deepEqual(values('DONOR'),[2,0,1,1]);
  assert.deepEqual(values('VOLUNTEER'),[1,1,1]);
  assert.deepEqual(values('NGO'),[1,0,1,1]);
- assert.deepEqual(values('ADMIN'),[2,1,2,3]);
+ assert.deepEqual(values('ADMIN'),[2,1,2,3,1]);
 });
 test('empty and unknown role dashboards are safe',()=>{
  assert.deepEqual(dashboardMetrics('USER').map(x=>x.value),[0,0,0,0]);

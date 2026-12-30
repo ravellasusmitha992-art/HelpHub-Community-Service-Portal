@@ -2,7 +2,7 @@ import React,{useState,useEffect} from 'react';
 import {Brand} from './PublicSite.jsx';
 
 export const roleNames={USER:'Community member',DONOR:'Donor',VOLUNTEER:'Volunteer',NGO:'Organization',ADMIN:'Administrator'};
-const glyphs={'Overview':'⌂','Raise Request':'＋','My Requests':'▤','Help Requests':'▤','Community Requests':'▤','Make Donation':'♡','Donation History':'▤','Donations':'♡','Recurring Donations':'↻','Campaigns':'◉','Pickup Scheduling':'⇄','Pickups':'⇄','Available Tasks':'⚑','My Tasks':'☑','Activity History':'◷','Volunteer Tasks':'⚑','Create Task':'＋','Volunteers':'✳','Programs':'▦','Reports':'▥','Notifications':'●','Account':'⚙'};
+const glyphs={'Overview':'⌂','Raise Request':'＋','My Requests':'▤','Help Requests':'▤','Community Requests':'▤','Make Donation':'♡','Donation History':'▤','Donations':'♡','Recurring Donations':'↻','Campaigns':'◉','Pickup Scheduling':'⇄','Pickups':'⇄','Available Tasks':'⚑','My Tasks':'☑','Activity History':'◷','Volunteer Tasks':'⚑','Create Task':'＋','Volunteers':'✳','Programs':'▦','Reports':'▥','Insights':'▥','Notifications':'●','Account':'⚙'};
 export default function PortalShell({user,tab,nav,navigate,logout,unread,refresh,loading,notice,clearNotice,loadError,children}){
   const [menu,setMenu]=useState(false);
   useEffect(()=>{setMenu(false)},[tab]);
