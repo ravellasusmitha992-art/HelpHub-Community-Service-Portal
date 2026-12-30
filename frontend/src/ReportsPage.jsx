@@ -14,7 +14,7 @@ export default function ReportsPage({requests,donations,tasks}){
     const link=document.createElement('a');link.href=url;link.download='helphub-platform-report.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <>
-    <div className="panel-heading"><div><h2>Platform activity report</h2><p>Counts reflect all records visible to administrators.</p></div><button className="primary" onClick={exportReport}>Download CSV</button></div>
+    <div className="panel-heading"><div><h2>Community activity report</h2><p>Counts reflect all records visible to administrators.</p></div><button className="primary" onClick={exportReport}>Download CSV</button></div>
     <div className="stats">{datasets.map(([name,items])=><article key={name}><small>{name}</small><b>{items.length}</b></article>)}<article><small>Recorded service hours</small><b>{tracked.toFixed(2)}</b></article></div>
     <div className="report-grid">{datasets.map(([name,items,type])=><section className="panel" key={name}><h3>{name}</h3><Distribution items={items} type={type}/></section>)}<section className="panel"><h3>Donation receipts</h3><p>Monetary contributions marked received or completed.</p><strong className="large-number">{received.toFixed(2)}</strong><p>Records only; HelpHub does not process payments.</p></section></div>
   </>;
