@@ -364,5 +364,65 @@ class VolunteerTaskControllerTest {
         assertEquals(404, error.getStatusCode().value());
         verify(tasks, never()).save(any());
     }
+@Test
+void adminCanMoveAvailableTaskToInProgress() {
+    AppUser admin = new AppUser();
+    admin.setEmail("admin@example.test");
+    admin.setRole("ADMIN");
+    when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
 
+    VolunteerTask task = task("AVAILABLE", null);
+    when(tasks.findLockedById(40L)).thenReturn(Optional.of(task));
+    when(tasks.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+    VolunteerTask result = controller.status(
+            40L, "IN_PROGRESS", principal(admin.getEmail()));
+
+    assertEquals("IN_PROGRESS", result.getStatus());
+    verify(tasks).save(task);
+}
+
+@Test
+void adminCannotUpdateVolunteerAssignedTask() {
+    AppUser admin = new AppUser();
+    admin.setEmail("admin@example.test");
+    admin.setRole("ADMIN");
+    when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+    VolunteerTask task = task("ASSIGNED", VOLUNTEER_EMAIL);
+    when(tasks.findLockedById(41L)).thenReturn(Optional.of(task));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.status(41L, "COMPLETED", principal(admin.getEmail())));
+
+    assertEquals(403, error.getStatusCode().value());
+    verify(tasks, never()).save(any());
+}
+
+@Test
+void volunteerCannotSkipTaskStatusTransition() {
+    VolunteerTask task = task("ASSIGNED", VOLUNTEER_EMAIL);
+    when(tasks.findLockedById(42L)).thenReturn(Optional.of(task));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.status(42L, "COMPLETED", principal(VOLUNTEER_EMAIL)));
+
+    assertEquals(409, error.getStatusCode().value());
+    verify(tasks, never()).save(any());
+}
+
+@Test
+void volunteerCannotUpdateTaskWithInvalidOwnership() {
+    VolunteerTask task = task("ASSIGNED", "other@example.test");
+    when(tasks.findLockedById(43L)).thenReturn(Optional.of(task));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.status(43L, "IN_PROGRESS", principal(VOLUNTEER_EMAIL)));
+
+    assertEquals(403, error.getStatusCode().value());
+    verify(tasks, never()).save(any());
+}
 }
