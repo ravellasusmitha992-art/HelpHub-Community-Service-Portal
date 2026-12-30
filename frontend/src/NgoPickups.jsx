@@ -14,7 +14,7 @@ export default function NgoPickups({call,onCollected}) {
       await refresh();await onCollected();
     }catch(error){setMessage(error.message);setBusy(false)}
   }
-  return <><div className="notification-toolbar"><h2>Assigned donation pickups</h2><button disabled={busy} onClick={refresh}>Refresh</button></div>
+  return <><div className="notification-toolbar"><h2>My assigned donation pickups</h2><button disabled={busy} onClick={refresh}>Refresh</button></div>
     {message&&<p role="alert">{message}</p>}
     <div className="panel">{busy?<p>Loading pickups…</p>:rows.length===0?<p>No pickups for approved donations.</p>:rows.map(row=><article key={row.id} className="item">
       <div><b>Donation #{row.donationId}</b><p>{row.address}</p><small>{row.preferredDate} · {row.preferredTime} · {row.status}</small></div>
