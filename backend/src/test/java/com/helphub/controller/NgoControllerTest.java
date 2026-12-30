@@ -1,3 +1,4 @@
+
 package com.helphub.controller;
 
 import com.helphub.dto.NgoReport;
@@ -38,6 +39,7 @@ class NgoControllerTest {
     private CampaignRepository campaigns;
     @Mock
     private NotificationRepository notifications;
+
     @InjectMocks
     private NgoController controller;
 
@@ -59,19 +61,41 @@ class NgoControllerTest {
 
     @Test
     void campaignContributionReportIgnoresCancelledAndOtherCampaigns() {
-        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL,"NGO")));
-        Campaign c=spy(new Campaign());when(c.getId()).thenReturn(3L);
+        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+        Campaign c = spy(new Campaign());
+        when(c.getId()).thenReturn(3L);
         when(campaigns.findByCreatedByNgoEmailOrderByStartDateDesc(NGO_EMAIL)).thenReturn(List.of(c));
-        Donation pending=new Donation();pending.setDonationType("Money");pending.setItemOrAmount("25.50");pending.setCampaignId(3L);
-        Donation received=new Donation();received.setDonationType("Money");received.setItemOrAmount("10.00");received.setCampaignId(3L);received.setStatus("RECEIVED");
-        Donation cancelled=new Donation();cancelled.setDonationType("Money");cancelled.setItemOrAmount("100");cancelled.setCampaignId(3L);cancelled.setStatus("CANCELLED");
-        Donation other=new Donation();other.setDonationType("Money");other.setItemOrAmount("50");other.setCampaignId(4L);
-        when(donations.findByNgoEmail(NGO_EMAIL)).thenReturn(List.of(pending,received,cancelled,other));
-        var result=controller.campaignContributions(principal(NGO_EMAIL)).get(0);
-        assertEquals(2,result.contributionCount());
-        assertEquals(new BigDecimal("25.50"),result.pendingAmount());
-        assertEquals(new BigDecimal("10.00"),result.receivedAmount());
-        verify(donations,never()).findAll();
+
+        Donation pending = new Donation();
+        pending.setDonationType("Money");
+        pending.setItemOrAmount("25.50");
+        pending.setCampaignId(3L);
+
+        Donation received = new Donation();
+        received.setDonationType("Money");
+        received.setItemOrAmount("10.00");
+        received.setCampaignId(3L);
+        received.setStatus("RECEIVED");
+
+        Donation cancelled = new Donation();
+        cancelled.setDonationType("Money");
+        cancelled.setItemOrAmount("100");
+        cancelled.setCampaignId(3L);
+        cancelled.setStatus("CANCELLED");
+
+        Donation other = new Donation();
+        other.setDonationType("Money");
+        other.setItemOrAmount("50");
+        other.setCampaignId(4L);
+
+        when(donations.findByNgoEmail(NGO_EMAIL)).thenReturn(List.of(pending, received, cancelled, other));
+
+        var result = controller.campaignContributions(principal(NGO_EMAIL)).get(0);
+
+        assertEquals(2, result.contributionCount());
+        assertEquals(new BigDecimal("25.50"), result.pendingAmount());
+        assertEquals(new BigDecimal("10.00"), result.receivedAmount());
+        verify(donations, never()).findAll();
     }
 
     @Test
@@ -79,6 +103,7 @@ class NgoControllerTest {
         when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
         when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
                 .thenReturn(Optional.of(account(VOLUNTEER_EMAIL, "VOLUNTEER")));
+
         HelpRequest request = spy(new HelpRequest());
         when(request.getId()).thenReturn(12L);
         request.setCategory("Food");
@@ -86,6 +111,7 @@ class NgoControllerTest {
         request.setLocation("North district");
         request.setStatus("APPROVED");
         request.setManagedByNgoEmail(NGO_EMAIL);
+
         when(requests.findLockedById(12L)).thenReturn(Optional.of(request));
         when(tasks.existsByHelpRequestId(12L)).thenReturn(false);
         when(tasks.existsByVolunteerEmailAndStatusIn(eq(VOLUNTEER_EMAIL), anyList())).thenReturn(false);
@@ -106,6 +132,7 @@ class NgoControllerTest {
     void campaignCreationValidatesDatesAndUsesAuthenticatedNgoOwnership() {
         when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
         when(campaigns.save(any(Campaign.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
         Campaign campaign = new Campaign();
         campaign.setTitle("Community drive");
         campaign.setDescription("A community support campaign");
@@ -124,6 +151,7 @@ class NgoControllerTest {
         invalid.setLocation("North district");
         invalid.setStartDate(LocalDate.now().plusDays(2));
         invalid.setEndDate(LocalDate.now().plusDays(1));
+
         assertEquals(400, assertThrows(ResponseStatusException.class,
                 () -> controller.createCampaign(invalid, principal(NGO_EMAIL)))
                 .getStatusCode().value());
@@ -131,40 +159,55 @@ class NgoControllerTest {
 
     @Test
     void campaignCreationDoesNotUseClientOwnershipOrStatus() {
-        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL,"NGO")));
-        when(campaigns.save(any(Campaign.class))).thenAnswer(invocation->invocation.getArgument(0));
-        Campaign submitted=new Campaign();
-        submitted.setTitle(" Drive ");submitted.setDescription("Details");submitted.setLocation("Guntur");
-        submitted.setStartDate(LocalDate.now());submitted.setEndDate(LocalDate.now().plusDays(1));
-        submitted.setCreatedByNgoEmail("other@example.test");submitted.setStatus("COMPLETED");
-        Campaign created=controller.createCampaign(submitted,principal(NGO_EMAIL));
-        assertNotSame(submitted,created);assertEquals(NGO_EMAIL,created.getCreatedByNgoEmail());
-        assertEquals("ACTIVE",created.getStatus());assertEquals("Drive",created.getTitle());
+        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+        when(campaigns.save(any(Campaign.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Campaign submitted = new Campaign();
+        submitted.setTitle(" Drive ");
+        submitted.setDescription("Details");
+        submitted.setLocation("Guntur");
+        submitted.setStartDate(LocalDate.now());
+        submitted.setEndDate(LocalDate.now().plusDays(1));
+        submitted.setCreatedByNgoEmail("other@example.test");
+        submitted.setStatus("COMPLETED");
+
+        Campaign created = controller.createCampaign(submitted, principal(NGO_EMAIL));
+
+        assertNotSame(submitted, created);
+        assertEquals(NGO_EMAIL, created.getCreatedByNgoEmail());
+        assertEquals("ACTIVE", created.getStatus());
+        assertEquals("Drive", created.getTitle());
     }
 
     @Test
     void analyticsAggregateActualRequestsDonationsAndAssignedTasks() {
         when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
         HelpRequest approved = new HelpRequest();
         approved.setStatus("APPROVED");
+
         HelpRequest pending = new HelpRequest();
         pending.setStatus("PENDING");
         pending.setManagedByNgoEmail(NGO_EMAIL);
+
         when(requests.findByStatusAndManagedByNgoEmailIsNull("PENDING")).thenReturn(List.of());
         when(requests.findByManagedByNgoEmail(NGO_EMAIL)).thenReturn(List.of(approved, pending));
 
         Donation money = new Donation();
         money.setDonationType("Money");
         money.setItemOrAmount("25.50");
+
         Donation books = new Donation();
         books.setDonationType("Books");
         books.setItemOrAmount("3 boxes");
+
         when(donations.findByNgoEmailIsNull()).thenReturn(List.of());
         when(donations.findByNgoEmail(NGO_EMAIL)).thenReturn(List.of(money, books));
 
         VolunteerTask completed = new VolunteerTask();
         completed.setStatus("COMPLETED");
         completed.setVolunteerEmail(VOLUNTEER_EMAIL);
+
         when(tasks.findByAssignedNgoEmail(NGO_EMAIL)).thenReturn(List.of(completed));
 
         NgoReport report = controller.reports(principal(NGO_EMAIL));
@@ -177,6 +220,42 @@ class NgoControllerTest {
         assertEquals(Map.of("Money", 1L, "Books", 1L), report.donationsByCategory());
         assertEquals(1, report.volunteerParticipants());
         assertEquals(1, report.completedVolunteerTasks());
+    }
+
+    @Test
+    void ngoCanMarkOwnNotificationAsRead() {
+        when(users.findByEmail(NGO_EMAIL))
+                .thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
+        Notification notification =
+                new Notification(NGO_EMAIL, "Update", "New community request");
+
+        when(notifications.findByIdAndRecipientEmail(5L, NGO_EMAIL))
+                .thenReturn(Optional.of(notification));
+
+        when(notifications.save(any(Notification.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Notification result = controller.markNotificationRead(5L, principal(NGO_EMAIL));
+
+        assertTrue(result.isRead());
+        verify(notifications).save(notification);
+    }
+
+    @Test
+    void ngoCannotMarkAnotherRecipientsNotificationAsRead() {
+        when(users.findByEmail(NGO_EMAIL))
+                .thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
+        when(notifications.findByIdAndRecipientEmail(6L, NGO_EMAIL))
+                .thenReturn(Optional.empty());
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.markNotificationRead(6L, principal(NGO_EMAIL)));
+
+        assertEquals(404, error.getStatusCode().value());
+        verify(notifications, never()).save(any(Notification.class));
     }
 
     private AppUser account(String email, String role) {
