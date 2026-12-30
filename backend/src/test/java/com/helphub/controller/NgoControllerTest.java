@@ -19,6 +19,9 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -256,6 +259,100 @@ class NgoControllerTest {
 
         assertEquals(404, error.getStatusCode().value());
         verify(notifications, never()).save(any(Notification.class));
+    }
+        @Test
+    void ngoCanViewOnlyOwnNotifications() {
+        when(users.findByEmail(NGO_EMAIL))
+                .thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
+        List<Notification> own = List.of(
+                new Notification(NGO_EMAIL, "Update", "Request received"));
+
+        when(notifications.findByRecipientEmailOrderByCreatedAtDesc(NGO_EMAIL))
+                .thenReturn(own);
+
+        assertEquals(own, controller.notifications(principal(NGO_EMAIL)));
+    }
+
+    @Test
+    void missingAccountCannotAccessNotifications() {
+        when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.empty());
+
+        assertEquals(401, assertThrows(ResponseStatusException.class,
+                () -> controller.notifications(principal(NGO_EMAIL)))
+                .getStatusCode().value());
+
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void ngoCanViewVolunteersAndTheirAssignedTasks() {
+        when(users.findByEmail(NGO_EMAIL))
+                .thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
+        AppUser volunteer = account(VOLUNTEER_EMAIL, "VOLUNTEER");
+        when(users.findByRole("VOLUNTEER")).thenReturn(List.of(volunteer));
+
+        VolunteerTask ownTask = new VolunteerTask();
+        ownTask.setTitle("Food delivery");
+        ownTask.setAssignedNgoEmail(NGO_EMAIL);
+        ownTask.setStatus("ASSIGNED");
+
+        VolunteerTask otherTask = new VolunteerTask();
+        otherTask.setTitle("Other NGO task");
+        otherTask.setAssignedNgoEmail("other@example.test");
+        otherTask.setStatus("COMPLETED");
+
+        when(tasks.findByVolunteerEmail(VOLUNTEER_EMAIL))
+                .thenReturn(List.of(ownTask, otherTask));
+
+        var result = controller.volunteers(principal(NGO_EMAIL));
+
+        assertEquals(1, result.size());
+        assertEquals(List.of("Food delivery"), result.get(0).assignedTasks());
+        assertFalse(result.get(0).available());
+    }
+
+    @Test
+    void ngoCanCompleteActiveCampaign() {
+        when(users.findByEmail(NGO_EMAIL))
+                .thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
+        Campaign campaign = new Campaign();
+        campaign.setStartDate(LocalDate.now().minusDays(2));
+        campaign.setEndDate(LocalDate.now().plusDays(2));
+        campaign.setStatus("ACTIVE");
+
+        when(campaigns.findByIdAndCreatedByNgoEmail(20L, NGO_EMAIL))
+                .thenReturn(Optional.of(campaign));
+        when(campaigns.save(campaign)).thenReturn(campaign);
+
+        Campaign result = controller.updateCampaignStatus(
+                20L, "COMPLETED", principal(NGO_EMAIL));
+
+        assertEquals("COMPLETED", result.getStatus());
+        verify(campaigns).save(campaign);
+    }
+
+    @Test
+    void ngoCannotApplyInvalidCampaignStatusTransition() {
+        when(users.findByEmail(NGO_EMAIL))
+                .thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
+        Campaign campaign = new Campaign();
+        campaign.setStartDate(LocalDate.now().plusDays(2));
+        campaign.setEndDate(LocalDate.now().plusDays(5));
+        campaign.setStatus("UPCOMING");
+
+        when(campaigns.findByIdAndCreatedByNgoEmail(21L, NGO_EMAIL))
+                .thenReturn(Optional.of(campaign));
+
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> controller.updateCampaignStatus(
+                        21L, "COMPLETED", principal(NGO_EMAIL)))
+                .getStatusCode().value());
+
+        verify(campaigns, never()).save(any(Campaign.class));
     }
 
     private AppUser account(String email, String role) {
