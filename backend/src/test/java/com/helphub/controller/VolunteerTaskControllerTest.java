@@ -21,6 +21,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -271,4 +274,95 @@ class VolunteerTaskControllerTest {
     private Principal principal(String email) {
         return () -> email;
     }
+
+    @Test
+    void adminCanCreateAvailableTask() {
+        AppUser admin = new AppUser();
+        admin.setEmail("admin@example.test");
+        admin.setRole("ADMIN");
+        when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+        when(tasks.save(any(VolunteerTask.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        VolunteerTask input = task("AVAILABLE", null);
+        input.setTitle("Food distribution");
+        input.setDescription("Distribute food");
+        input.setLocation("Hyderabad");
+
+        VolunteerTask result = controller.add(input, principal(admin.getEmail()));
+
+        assertEquals("Food distribution", result.getTitle());
+        assertEquals("AVAILABLE", result.getStatus());
+        verify(tasks).save(any(VolunteerTask.class));
+    }
+
+    @Test
+    void nonAdminCannotCreateTask() {
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.add(task("AVAILABLE", null),
+                        principal(VOLUNTEER_EMAIL)));
+
+        assertEquals(403, error.getStatusCode().value());
+        verify(tasks, never()).save(any());
+    }
+
+    @Test
+    void adminCannotCreateTaskWithInvalidDetails() {
+        AppUser admin = new AppUser();
+        admin.setEmail("admin@example.test");
+        admin.setRole("ADMIN");
+        when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+        VolunteerTask invalid = task("AVAILABLE", null);
+        invalid.setTitle(" ");
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.add(invalid, principal(admin.getEmail())));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(tasks, never()).save(any());
+    }
+
+    @Test
+    void adminCannotCreateTaskWithNullInput() {
+        AppUser admin = new AppUser();
+        admin.setEmail("admin@example.test");
+        admin.setRole("ADMIN");
+        when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.add(null, principal(admin.getEmail())));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(tasks, never()).save(any());
+    }
+
+    @Test
+    void unsupportedTaskStatusIsRejected() {
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.status(
+                        30L, "UNKNOWN", principal(VOLUNTEER_EMAIL)));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(tasks, never()).findLockedById(anyLong());
+    }
+
+    @Test
+    void missingTaskCannotBeUpdated() {
+        when(tasks.findLockedById(31L)).thenReturn(Optional.empty());
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.status(
+                        31L, "IN_PROGRESS", principal(VOLUNTEER_EMAIL)));
+
+        assertEquals(404, error.getStatusCode().value());
+        verify(tasks, never()).save(any());
+    }
+
 }
