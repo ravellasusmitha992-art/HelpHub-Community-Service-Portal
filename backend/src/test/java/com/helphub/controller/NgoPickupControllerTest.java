@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 class NgoPickupControllerTest {
@@ -180,4 +182,81 @@ class NgoPickupControllerTest {
         verify(donations, never()).save(any());
         verify(pickups).save(p);
     }
+    @Test
+void listingIncludesOnlyEligibleDonationPickups() {
+    account("NGO");
+
+    Donation approved = mock(Donation.class);
+    when(approved.getId()).thenReturn(1L);
+    when(approved.getStatus()).thenReturn("APPROVED");
+
+    Donation received = mock(Donation.class);
+    when(received.getId()).thenReturn(2L);
+    when(received.getStatus()).thenReturn("RECEIVED");
+
+    Donation cancelled = mock(Donation.class);
+    when(cancelled.getId()).thenReturn(3L);
+    when(cancelled.getStatus()).thenReturn("CANCELLED");
+
+    Donation pending = mock(Donation.class);
+    when(pending.getId()).thenReturn(4L);
+    when(pending.getStatus()).thenReturn("PENDING");
+
+    List<DonationPickup> expected = List.of(new DonationPickup());
+
+    when(donations.findByNgoEmail("ngo@example.test"))
+            .thenReturn(List.of(approved, received, cancelled, pending));
+
+    when(pickups.findByDonationIdInOrderByPreferredDateAscPreferredTimeAsc(
+            List.of(1L, 2L))).thenReturn(expected);
+
+    assertEquals(expected, controller.list(() -> "ngo@example.test"));
+
+    verify(pickups).findByDonationIdInOrderByPreferredDateAscPreferredTimeAsc(
+            List.of(1L, 2L));
+}
+
+@Test
+void completedDonationCanBeCollected() {
+    account("NGO");
+
+    Donation donation = new Donation();
+    donation.setNgoEmail("ngo@example.test");
+    donation.setStatus("COMPLETED");
+
+    DonationPickup pickup = new DonationPickup();
+    pickup.setStatus("SCHEDULED");
+
+    when(donations.findLockedById(10L)).thenReturn(Optional.of(donation));
+    when(pickups.findLockedByIdAndDonationId(20L, 10L))
+            .thenReturn(Optional.of(pickup));
+    when(pickups.save(pickup)).thenReturn(pickup);
+
+    assertEquals("COLLECTED",
+            controller.collect(10L, 20L, () -> "ngo@example.test").getStatus());
+
+    assertEquals("COMPLETED", donation.getStatus());
+    verify(donations, never()).save(any());
+}
+
+@Test
+void donationWithNullStatusCannotBeCollected() {
+    account("NGO");
+
+    Donation donation = new Donation();
+    donation.setNgoEmail("ngo@example.test");
+
+    DonationPickup pickup = new DonationPickup();
+    pickup.setStatus("SCHEDULED");
+
+    when(donations.findLockedById(10L)).thenReturn(Optional.of(donation));
+    when(pickups.findLockedByIdAndDonationId(20L, 10L))
+            .thenReturn(Optional.of(pickup));
+
+    assertEquals(409, assertThrows(ResponseStatusException.class,
+            () -> controller.collect(10L, 20L, () -> "ngo@example.test"))
+            .getStatusCode().value());
+
+    verify(pickups, never()).save(any());
+}
 }
