@@ -13,6 +13,6 @@ export default function PickupEditor({pickup,onSave,busy}) {
     <label>Pickup address<input name="address" maxLength={500} required value={form.address} onChange={change}/></label>
     <label>Preferred date<input name="preferredDate" type="date" min={localDate()} required value={form.preferredDate} onChange={change}/></label>
     <label>Preferred time<input name="preferredTime" type="time" required value={form.preferredTime} onChange={change}/></label>
-    <button disabled={busy}>Save pickup</button><button type="button" onClick={()=>setEditing(false)}>Back</button>
+    <button disabled={busy}>Save pickup</button><button type="button" onClick={()=>setEditing(false)}>Cancel</button>
   </form>;
 }
