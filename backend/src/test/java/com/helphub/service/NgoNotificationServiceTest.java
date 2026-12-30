@@ -14,6 +14,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 class NgoNotificationServiceTest {
@@ -88,4 +89,22 @@ class NgoNotificationServiceTest {
 
         verify(notifications, never()).save(any(Notification.class));
     }
+    @Test
+void notifyAllNgosUsesSameTitleAndMessageForEveryNgo() {
+    when(users.findByRole("NGO"))
+            .thenReturn(List.of(ngo("one@test.com"), ngo("two@test.com")));
+
+    service.notifyAllNgos("Urgent Help", "Food required");
+
+    verify(users).findByRole("NGO");
+    verify(notifications).saveAll(argThat(items -> {
+        List<Notification> saved = new ArrayList<>();
+        items.forEach(saved::add);
+
+        return saved.size() == 2
+                && saved.stream().allMatch(n ->
+                "Urgent Help".equals(n.getTitle())
+                        && "Food required".equals(n.getMessage()));
+    }));
+}
 }
