@@ -5,7 +5,7 @@ export default function DashboardOverview({role,requests,donations,tasks,notific
   const metrics=dashboardMetrics(role,{requests,donations,tasks,notifications});
   return <div className="stats overview-stats">
     {metrics.map(item=><button className="overview-stat" key={item.label} onClick={()=>navigate(item.tab)}>
-      <small>{item.label}</small><b>{item.value}</b><span>View {item.tab.toLowerCase()}</span>
+      <small>{item.label}</small><b>{item.value}</b><span>Open {item.tab.toLowerCase()}</span>
     </button>)}
   </div>;
 }
