@@ -366,4 +366,96 @@ class NgoControllerTest {
     private Principal principal(String email) {
         return () -> email;
     }
+
+@Test
+void assignTaskRejectsTaskAlreadyAssignedToAnotherNgo() {
+    when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
+    VolunteerTask task = new VolunteerTask();
+    task.setStatus("AVAILABLE");
+    task.setAssignedNgoEmail("other@example.test");
+    when(tasks.findLockedById(30L)).thenReturn(Optional.of(task));
+
+    assertEquals(409, assertThrows(ResponseStatusException.class,
+            () -> controller.assignVolunteerToTask(30L,
+                    Map.of("volunteerEmail", VOLUNTEER_EMAIL), principal(NGO_EMAIL)))
+            .getStatusCode().value());
+}
+
+@Test
+void assignTaskRejectsVolunteerWithActiveAssignment() {
+    when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+    when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
+            .thenReturn(Optional.of(account(VOLUNTEER_EMAIL, "VOLUNTEER")));
+
+    VolunteerTask task = new VolunteerTask();
+    task.setStatus("AVAILABLE");
+    when(tasks.findLockedById(31L)).thenReturn(Optional.of(task));
+    when(tasks.existsByVolunteerEmailAndStatusIn(eq(VOLUNTEER_EMAIL), anyList()))
+            .thenReturn(true);
+
+    assertEquals(409, assertThrows(ResponseStatusException.class,
+            () -> controller.assignVolunteerToTask(31L,
+                    Map.of("volunteerEmail", VOLUNTEER_EMAIL), principal(NGO_EMAIL)))
+            .getStatusCode().value());
+}
+
+@Test
+void createProgramRejectsInvalidInput() {
+    when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
+    VolunteerTask submitted = new VolunteerTask();
+    submitted.setTitle(" ");
+    submitted.setDescription("Details");
+    submitted.setLocation("Guntur");
+
+    assertEquals(400, assertThrows(ResponseStatusException.class,
+            () -> controller.createProgram(submitted, principal(NGO_EMAIL)))
+            .getStatusCode().value());
+    verify(tasks, never()).save(any(VolunteerTask.class));
+}
+
+
+@Test
+void reportExcludesCancelledDonationsFromMonetaryTotal() {
+    when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+    when(requests.findByStatusAndManagedByNgoEmailIsNull("PENDING")).thenReturn(List.of());
+    when(requests.findByStatusAndManagedByNgoEmailIsNull("APPROVED")).thenReturn(List.of());
+    when(requests.findByManagedByNgoEmail(NGO_EMAIL)).thenReturn(List.of());
+
+    Donation active = new Donation();
+    active.setDonationType("Money");
+    active.setItemOrAmount("50.00");
+
+    Donation cancelled = new Donation();
+    cancelled.setDonationType("Money");
+    cancelled.setItemOrAmount("100.00");
+    cancelled.setStatus("CANCELLED");
+
+    when(donations.findByNgoEmailIsNull()).thenReturn(List.of());
+    when(donations.findByNgoEmail(NGO_EMAIL)).thenReturn(List.of(active, cancelled));
+    when(tasks.findByAssignedNgoEmail(NGO_EMAIL)).thenReturn(List.of());
+
+    NgoReport report = controller.reports(principal(NGO_EMAIL));
+
+    assertEquals(new BigDecimal("50.00"), report.monetaryDonations());
+}
+
+@Test
+void assignRequestRejectsAlreadyAssignedRequest() {
+    when(users.findByEmail(NGO_EMAIL)).thenReturn(Optional.of(account(NGO_EMAIL, "NGO")));
+
+    HelpRequest request = new HelpRequest();
+    request.setStatus("APPROVED");
+    request.setManagedByNgoEmail(NGO_EMAIL);
+    request.setAssignedVolunteerEmail(VOLUNTEER_EMAIL);
+
+    when(requests.findLockedById(40L)).thenReturn(Optional.of(request));
+
+    assertEquals(409, assertThrows(ResponseStatusException.class,
+            () -> controller.assignVolunteerToRequest(40L,
+                    Map.of("volunteerEmail", VOLUNTEER_EMAIL), principal(NGO_EMAIL)))
+            .getStatusCode().value());
+}
+
 }
