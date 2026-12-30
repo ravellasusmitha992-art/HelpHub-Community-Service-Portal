@@ -26,7 +26,7 @@ export default function DonationHistory({donations,onWithdraw,busy=false}) {
       <label>Type<select value={type} onChange={e=>setType(e.target.value)}><option value="ALL">All types</option>{types.map(t=><option key={t}>{t}</option>)}</select></label>
       <button type="button" onClick={()=>{setQuery('');setStatus('ALL');setType('ALL')}}>Reset</button>
     </div>
-    <div className="notification-toolbar"><p aria-live="polite">{rows.length} of {donations.length} donations</p><button type="button" disabled={!rows.length} onClick={download}>Download CSV</button></div>
+    <div className="notification-toolbar"><p aria-live="polite">{rows.length} of {donations.length} donations</p><button type="button" disabled={!rows.length} onClick={download}>Export CSV</button></div>
     <div className="panel">
       {!rows.length?<p>{donations.length?'No matching donations.':'No donations recorded yet.'}</p>:rows.map(row=><article className="item" key={row.id}>
         <div><b>#{row.id} · {row.donationType}</b><p>{row.itemOrAmount}</p><small>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'Date unavailable'}{row.campaignId?' · Campaign #'+row.campaignId:''}</small></div>
