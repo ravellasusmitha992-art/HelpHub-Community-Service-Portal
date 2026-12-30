@@ -203,6 +203,7 @@ public class NgoController {
     }
 
     @GetMapping("/campaigns/contributions")
+    @Transactional(readOnly = true)
     public List<CampaignContributionSummary> campaignContributions(Principal principal) {
         AppUser ngo=requireNgo(principal);
         List<Donation> assigned=donations.findByNgoEmail(ngo.getEmail());
@@ -341,3 +342,4 @@ public class NgoController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 }
+

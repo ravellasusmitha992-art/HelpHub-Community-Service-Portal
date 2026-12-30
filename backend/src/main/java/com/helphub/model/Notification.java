@@ -39,6 +39,10 @@ public class Notification {
         return id;
     }
 
+    public String getRecipientEmail() {
+        return recipientEmail;
+    }
+
     public String getTitle() {
         return title;
     }

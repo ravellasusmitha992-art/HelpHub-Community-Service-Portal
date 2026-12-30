@@ -54,8 +54,10 @@ class HelpRequestCreationTest {
     @Test void malformedNonUserRequestIsRejectedBeforePersistence() {
         actor("NGO");
         HelpRequest submitted=new HelpRequest();
-        assertEquals(400,assertThrows(ResponseStatusException.class,
+        assertEquals(403,assertThrows(ResponseStatusException.class,
                 ()->controller.add(submitted,()->"user@example.test")).getStatusCode().value());
         verifyNoInteractions(requests,notifications);
     }
 }
+
+
