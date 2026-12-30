@@ -1,3 +1,4 @@
+
 package com.helphub.controller;
 
 import com.helphub.model.AppUser;
@@ -50,7 +51,8 @@ class VolunteerTaskControllerTest {
         volunteer.setFullName("Test Volunteer");
         volunteer.setEmail(VOLUNTEER_EMAIL);
         volunteer.setRole("VOLUNTEER");
-        lenient().when(users.findByEmail(VOLUNTEER_EMAIL)).thenReturn(Optional.of(volunteer));
+        lenient().when(users.findByEmail(VOLUNTEER_EMAIL))
+                .thenReturn(Optional.of(volunteer));
         lenient().when(users.findByFullNameAndRole("Test Volunteer", "VOLUNTEER"))
                 .thenReturn(List.of(volunteer));
         lenient().when(tasks.findByVolunteerNameAndVolunteerEmailIsNull("Test Volunteer"))
@@ -88,7 +90,8 @@ class VolunteerTaskControllerTest {
     void volunteerCanAcceptOnlyAnAvailableTask() {
         VolunteerTask available = task("AVAILABLE", null);
         when(tasks.findLockedById(4L)).thenReturn(Optional.of(available));
-        when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER")).thenReturn(Optional.of(volunteer));
+        when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
+                .thenReturn(Optional.of(volunteer));
         when(tasks.save(available)).thenReturn(available);
 
         VolunteerTask accepted = controller.accept(4L, principal(VOLUNTEER_EMAIL));
@@ -104,9 +107,14 @@ class VolunteerTaskControllerTest {
     void volunteerWithActiveWorkCannotAcceptAnotherTask() {
         VolunteerTask available = task("AVAILABLE", null);
         when(tasks.findLockedById(8L)).thenReturn(Optional.of(available));
-        when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER")).thenReturn(Optional.of(volunteer));
-        when(tasks.existsByVolunteerEmailAndStatusIn(VOLUNTEER_EMAIL, List.of("ASSIGNED", "IN_PROGRESS"))).thenReturn(true);
-        var error = assertThrows(ResponseStatusException.class, () -> controller.accept(8L, principal(VOLUNTEER_EMAIL)));
+        when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
+                .thenReturn(Optional.of(volunteer));
+        when(tasks.existsByVolunteerEmailAndStatusIn(
+                VOLUNTEER_EMAIL, List.of("ASSIGNED", "IN_PROGRESS"))).thenReturn(true);
+
+        var error = assertThrows(ResponseStatusException.class,
+                () -> controller.accept(8L, principal(VOLUNTEER_EMAIL)));
+
         assertEquals(409, error.getStatusCode().value());
         assertNull(available.getVolunteerEmail());
         verify(tasks, never()).save(any());
@@ -162,6 +170,94 @@ class VolunteerTaskControllerTest {
 
         assertEquals(403, error.getStatusCode().value());
         verify(tasks, never()).save(otherTask);
+    }
+
+    @Test
+    void ngoCanViewAvailableAndOwnAssignedTasks() {
+        String ngoEmail = "ngo@example.test";
+        AppUser ngo = new AppUser();
+        ngo.setEmail(ngoEmail);
+        ngo.setRole("NGO");
+
+        VolunteerTask available = task("AVAILABLE", null);
+        VolunteerTask assigned = task("ASSIGNED", VOLUNTEER_EMAIL);
+        assigned.setAssignedNgoEmail(ngoEmail);
+
+        when(users.findByEmail(ngoEmail)).thenReturn(Optional.of(ngo));
+        when(tasks.findByStatusAndVolunteerEmailIsNullAndAssignedNgoEmailIsNull("AVAILABLE"))
+                .thenReturn(List.of(available));
+        when(tasks.findByAssignedNgoEmail(ngoEmail)).thenReturn(List.of(assigned));
+
+        List<VolunteerTask> result = controller.all(principal(ngoEmail));
+
+        assertEquals(List.of(available, assigned), result);
+        verify(tasks).findByAssignedNgoEmail(ngoEmail);
+        verify(tasks, never()).findAll();
+    }
+
+    @Test
+    void regularUserCannotViewVolunteerTaskRecords() {
+        String email = "user@example.test";
+        AppUser user = new AppUser();
+        user.setEmail(email);
+        user.setRole("USER");
+
+        when(users.findByEmail(email)).thenReturn(Optional.of(user));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.all(principal(email)));
+
+        assertEquals(403, error.getStatusCode().value());
+        verify(tasks, never()).findAll();
+    }
+
+    @Test
+    void volunteerCannotCompleteTaskWithoutStartTime() {
+        VolunteerTask assigned = task("IN_PROGRESS", VOLUNTEER_EMAIL);
+        assigned.setStartedAt(null);
+        when(tasks.findLockedById(20L)).thenReturn(Optional.of(assigned));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.status(20L, "COMPLETED", principal(VOLUNTEER_EMAIL)));
+
+        assertEquals(409, error.getStatusCode().value());
+        verify(tasks, never()).save(any());
+    }
+
+    @Test
+    void volunteerCanDownloadCertificateForCompletedTask() {
+        VolunteerTask completed = task("COMPLETED", VOLUNTEER_EMAIL);
+        completed.setStartedAt(Instant.now().minusSeconds(7200));
+        completed.setCompletedAt(Instant.now());
+
+        byte[] pdf = new byte[]{1, 2, 3};
+
+        when(tasks.findById(21L)).thenReturn(Optional.of(completed));
+        when(certificates.generate(volunteer.getFullName(), completed)).thenReturn(pdf);
+
+        var response = controller.certificate(21L, principal(VOLUNTEER_EMAIL));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertArrayEquals(pdf, response.getBody());
+        assertEquals("application/pdf", response.getHeaders().getContentType().toString());
+        verify(certificates).generate(volunteer.getFullName(), completed);
+    }
+
+    @Test
+    void certificateIsUnavailableForIncompleteTask() {
+        VolunteerTask incomplete = task("IN_PROGRESS", VOLUNTEER_EMAIL);
+        incomplete.setStartedAt(Instant.now());
+
+        when(tasks.findById(22L)).thenReturn(Optional.of(incomplete));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.certificate(22L, principal(VOLUNTEER_EMAIL)));
+
+        assertEquals(409, error.getStatusCode().value());
+        verify(certificates, never()).generate(anyString(), any());
     }
 
     private VolunteerTask task(String status, String owner) {
