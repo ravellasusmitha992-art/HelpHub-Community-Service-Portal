@@ -9,7 +9,7 @@ export default function VolunteerActivity({tasks,email,exportEnabled=false}){
     document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);
   }
   return <section className="panel">
-    <h2>Volunteer activity</h2>
+    <h2>My volunteer activity</h2>
     <div className="campaign-contributions">
       <div><small>Completed tasks</small><h3>{summary.completed}</h3></div>
       <div><small>Recorded hours</small><h3>{summary.hours.toFixed(2)}</h3></div>
