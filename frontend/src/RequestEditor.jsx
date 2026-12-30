@@ -9,6 +9,6 @@ export default function RequestEditor({request,onSave}){
     <label>Description<textarea name="description" required maxLength={255} value={form.description} onChange={change}/></label>
     <label>Location<input name="location" required maxLength={255} value={form.location} onChange={change}/></label>
     <label>Priority<select name="priority" value={form.priority} onChange={change}>{['LOW','MEDIUM','HIGH'].map(priority=><option key={priority}>{priority}</option>)}</select></label>
-    <div><button disabled={busy} className="primary">Save changes</button><button type="button" onClick={()=>setEditing(false)}>Back</button></div>
+    <div><button disabled={busy} className="primary">Save changes</button><button type="button" onClick={()=>setEditing(false)}>Cancel</button></div>
   </form>;
 }
