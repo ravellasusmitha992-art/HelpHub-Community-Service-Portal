@@ -21,6 +21,11 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -271,4 +276,291 @@ class VolunteerTaskControllerTest {
     private Principal principal(String email) {
         return () -> email;
     }
+
+    @Test
+    void adminCanCreateAvailableTask() {
+        AppUser admin = new AppUser();
+        admin.setEmail("admin@example.test");
+        admin.setRole("ADMIN");
+        when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+        when(tasks.save(any(VolunteerTask.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        VolunteerTask input = task("AVAILABLE", null);
+        input.setTitle("Food distribution");
+        input.setDescription("Distribute food");
+        input.setLocation("Hyderabad");
+
+        VolunteerTask result = controller.add(input, principal(admin.getEmail()));
+
+        assertEquals("Food distribution", result.getTitle());
+        assertEquals("AVAILABLE", result.getStatus());
+        verify(tasks).save(any(VolunteerTask.class));
+    }
+
+    @Test
+    void nonAdminCannotCreateTask() {
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.add(task("AVAILABLE", null),
+                        principal(VOLUNTEER_EMAIL)));
+
+        assertEquals(403, error.getStatusCode().value());
+        verify(tasks, never()).save(any());
+    }
+
+    @Test
+    void adminCannotCreateTaskWithInvalidDetails() {
+        AppUser admin = new AppUser();
+        admin.setEmail("admin@example.test");
+        admin.setRole("ADMIN");
+        when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+        VolunteerTask invalid = task("AVAILABLE", null);
+        invalid.setTitle(" ");
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.add(invalid, principal(admin.getEmail())));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(tasks, never()).save(any());
+    }
+
+    @Test
+    void adminCannotCreateTaskWithNullInput() {
+        AppUser admin = new AppUser();
+        admin.setEmail("admin@example.test");
+        admin.setRole("ADMIN");
+        when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.add(null, principal(admin.getEmail())));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(tasks, never()).save(any());
+    }
+
+    @Test
+    void unsupportedTaskStatusIsRejected() {
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.status(
+                        30L, "UNKNOWN", principal(VOLUNTEER_EMAIL)));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(tasks, never()).findLockedById(anyLong());
+    }
+
+    @Test
+    void missingTaskCannotBeUpdated() {
+        when(tasks.findLockedById(31L)).thenReturn(Optional.empty());
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.status(
+                        31L, "IN_PROGRESS", principal(VOLUNTEER_EMAIL)));
+
+        assertEquals(404, error.getStatusCode().value());
+        verify(tasks, never()).save(any());
+    }
+@Test
+void adminCanMoveAvailableTaskToInProgress() {
+    AppUser admin = new AppUser();
+    admin.setEmail("admin@example.test");
+    admin.setRole("ADMIN");
+    when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+    VolunteerTask task = task("AVAILABLE", null);
+    when(tasks.findLockedById(40L)).thenReturn(Optional.of(task));
+    when(tasks.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+    VolunteerTask result = controller.status(
+            40L, "IN_PROGRESS", principal(admin.getEmail()));
+
+    assertEquals("IN_PROGRESS", result.getStatus());
+    verify(tasks).save(task);
+}
+
+@Test
+void adminCannotUpdateVolunteerAssignedTask() {
+    AppUser admin = new AppUser();
+    admin.setEmail("admin@example.test");
+    admin.setRole("ADMIN");
+    when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+    VolunteerTask task = task("ASSIGNED", VOLUNTEER_EMAIL);
+    when(tasks.findLockedById(41L)).thenReturn(Optional.of(task));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.status(41L, "COMPLETED", principal(admin.getEmail())));
+
+    assertEquals(403, error.getStatusCode().value());
+    verify(tasks, never()).save(any());
+}
+
+@Test
+void volunteerCannotSkipTaskStatusTransition() {
+    VolunteerTask task = task("ASSIGNED", VOLUNTEER_EMAIL);
+    when(tasks.findLockedById(42L)).thenReturn(Optional.of(task));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.status(42L, "COMPLETED", principal(VOLUNTEER_EMAIL)));
+
+    assertEquals(409, error.getStatusCode().value());
+    verify(tasks, never()).save(any());
+}
+
+@Test
+void volunteerCannotUpdateTaskWithInvalidOwnership() {
+    VolunteerTask task = task("ASSIGNED", "other@example.test");
+    when(tasks.findLockedById(43L)).thenReturn(Optional.of(task));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.status(43L, "IN_PROGRESS", principal(VOLUNTEER_EMAIL)));
+
+    assertEquals(403, error.getStatusCode().value());
+    verify(tasks, never()).save(any());
+}
+@Test
+void certificateCannotBeDownloadedForAnotherVolunteerTask() {
+    VolunteerTask task = task("COMPLETED", "other@example.test");
+    when(tasks.findById(50L)).thenReturn(Optional.of(task));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.certificate(50L, principal(VOLUNTEER_EMAIL)));
+
+    assertEquals(404, error.getStatusCode().value());
+    verify(certificates, never()).generate(anyString(), any());
+}
+
+@Test
+void certificateCannotBeDownloadedWhenTaskDoesNotExist() {
+    when(tasks.findById(51L)).thenReturn(Optional.empty());
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.certificate(51L, principal(VOLUNTEER_EMAIL)));
+
+    assertEquals(404, error.getStatusCode().value());
+}
+
+@Test
+void nonVolunteerCannotDownloadCertificate() {
+    AppUser admin = new AppUser();
+    admin.setEmail("admin@example.test");
+    admin.setRole("ADMIN");
+    when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.certificate(52L, principal(admin.getEmail())));
+
+    assertEquals(403, error.getStatusCode().value());
+    verify(tasks, never()).findById(anyLong());
+}
+
+@Test
+void acceptingTaskFailsWhenVolunteerNoLongerExists() {
+    VolunteerTask available = task("AVAILABLE", null);
+    when(tasks.findLockedById(53L)).thenReturn(Optional.of(available));
+    when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
+            .thenReturn(Optional.empty());
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.accept(53L, principal(VOLUNTEER_EMAIL)));
+
+    assertEquals(409, error.getStatusCode().value());
+    verify(tasks, never()).save(any());
+}
+
+@Test
+void adminCannotUpdateNgoAssignedTask() {
+    AppUser admin = new AppUser();
+    admin.setEmail("admin@example.test");
+    admin.setRole("ADMIN");
+    when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+    VolunteerTask task = task("AVAILABLE", null);
+    task.setAssignedNgoEmail("ngo@example.test");
+    when(tasks.findLockedById(54L)).thenReturn(Optional.of(task));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> controller.status(54L, "IN_PROGRESS", principal(admin.getEmail())));
+
+    assertEquals(403, error.getStatusCode().value());
+    verify(tasks, never()).save(any());
+}
+@Test
+void acceptingTaskNotifiesAllNgos() {
+    VolunteerTask available = task("AVAILABLE", null);
+    
+
+    when(tasks.findLockedById(60L)).thenReturn(Optional.of(available));
+    when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
+            .thenReturn(Optional.of(volunteer));
+    when(tasks.save(available)).thenReturn(available);
+
+    controller.accept(60L, principal(VOLUNTEER_EMAIL));
+
+    verify(ngoNotifications).notifyAllNgos(
+            eq("Volunteer task update"),
+            contains("accepted task #"));
+}
+
+@Test
+void volunteerStatusUpdateNotifiesAllNgos() {
+    VolunteerTask assigned = task("ASSIGNED", VOLUNTEER_EMAIL);
+   
+    when(tasks.findLockedById(61L)).thenReturn(Optional.of(assigned));
+    when(tasks.save(assigned)).thenReturn(assigned);
+
+    controller.status(61L, "IN_PROGRESS", principal(VOLUNTEER_EMAIL));
+
+    verify(ngoNotifications).notifyAllNgos(
+            eq("Volunteer task update"),
+            contains("now in_progress"));
+}
+
+@Test
+void volunteerStatusUpdateNotifiesAssignedNgo() {
+    VolunteerTask assigned = task("ASSIGNED", VOLUNTEER_EMAIL);
+    
+    assigned.setAssignedNgoEmail("ngo@example.test");
+
+    when(tasks.findLockedById(62L)).thenReturn(Optional.of(assigned));
+    when(tasks.save(assigned)).thenReturn(assigned);
+
+    controller.status(62L, "IN_PROGRESS", principal(VOLUNTEER_EMAIL));
+
+    verify(ngoNotifications).notifyNgo(
+            eq("ngo@example.test"),
+            eq("Volunteer task update"),
+            contains("now in_progress"));
+    verify(ngoNotifications, never()).notifyAllNgos(anyString(), anyString());
+}
+
+@Test
+void adminStatusUpdateDoesNotSendVolunteerNotification() {
+    AppUser admin = new AppUser();
+    admin.setEmail("admin@example.test");
+    admin.setRole("ADMIN");
+
+    VolunteerTask available = task("AVAILABLE", null);
+    when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+    when(tasks.findLockedById(63L)).thenReturn(Optional.of(available));
+    when(tasks.save(available)).thenReturn(available);
+
+    controller.status(63L, "IN_PROGRESS", principal(admin.getEmail()));
+
+    verifyNoInteractions(ngoNotifications);
+}
 }

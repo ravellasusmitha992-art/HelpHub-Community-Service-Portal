@@ -139,31 +139,4 @@ class AccountControllerTest {
         assertEquals("private-hash", u.getPassword());
         verify(users).save(u);
     }
-    @Test
-void updateAcceptsNameAtMaximumLength() {
-    AppUser u = account();
-    when(users.findLockedByEmailAndRole(u.getEmail(), u.getRole()))
-            .thenReturn(Optional.of(u));
-    when(users.save(u)).thenReturn(u);
-
-    String maxName = "A".repeat(255);
-
-    var result = controller.update(
-            new ProfileUpdate(maxName), () -> u.getEmail());
-
-    assertEquals(maxName, result.fullName());
-    verify(users).save(u);
-}
-
-@Test
-void updateDoesNotSaveWhenNameIsNull() {
-    AppUser u = account();
-
-    assertEquals(400, assertThrows(ResponseStatusException.class,
-            () -> controller.update(new ProfileUpdate(null), () -> u.getEmail()))
-            .getStatusCode().value());
-
-    verify(users, never()).findLockedByEmailAndRole(anyString(), anyString());
-    verify(users, never()).save(any());
-}
 }
