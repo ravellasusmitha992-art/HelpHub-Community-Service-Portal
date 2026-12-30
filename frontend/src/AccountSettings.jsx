@@ -9,7 +9,7 @@ export default function AccountSettings({user,call,onProfile}){
     catch(error){setMessage(error.message)}finally{setBusy(false)}
   }
   return <section className="panel">
-    <h2>Account settings</h2>
+    <h2>Profile settings</h2>
     <form onSubmit={save}>
       <label>Full name<input value={name} onChange={e=>setName(e.target.value)} maxLength={255} required/></label>
       <label>Email<input value={user.email} readOnly/></label>
