@@ -6,7 +6,7 @@ export default function NotificationInbox({notifications,busy,markRead,markAll})
   const unread=notifications.filter(row=>!row.read).length;
   const rows=visibleNotifications(notifications,{status,query});
   return <>
-    <div className="notification-toolbar"><h2>Notifications</h2><button disabled={busy||!unread} onClick={markAll}>Mark all as read ({unread})</button></div>
+    <div className="notification-toolbar"><h2>My notifications</h2><button disabled={busy||!unread} onClick={markAll}>Mark all as read ({unread})</button></div>
     <div className="history-filters">
       <label>Search messages<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
       <label>Read status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="ALL">All</option><option value="UNREAD">Unread</option><option value="READ">Read</option></select></label>
