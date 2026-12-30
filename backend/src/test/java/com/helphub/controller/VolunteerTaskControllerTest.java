@@ -24,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -496,5 +498,69 @@ void adminCannotUpdateNgoAssignedTask() {
 
     assertEquals(403, error.getStatusCode().value());
     verify(tasks, never()).save(any());
+}
+@Test
+void acceptingTaskNotifiesAllNgos() {
+    VolunteerTask available = task("AVAILABLE", null);
+    
+
+    when(tasks.findLockedById(60L)).thenReturn(Optional.of(available));
+    when(users.findLockedByEmailAndRole(VOLUNTEER_EMAIL, "VOLUNTEER"))
+            .thenReturn(Optional.of(volunteer));
+    when(tasks.save(available)).thenReturn(available);
+
+    controller.accept(60L, principal(VOLUNTEER_EMAIL));
+
+    verify(ngoNotifications).notifyAllNgos(
+            eq("Volunteer task update"),
+            contains("accepted task #"));
+}
+
+@Test
+void volunteerStatusUpdateNotifiesAllNgos() {
+    VolunteerTask assigned = task("ASSIGNED", VOLUNTEER_EMAIL);
+   
+    when(tasks.findLockedById(61L)).thenReturn(Optional.of(assigned));
+    when(tasks.save(assigned)).thenReturn(assigned);
+
+    controller.status(61L, "IN_PROGRESS", principal(VOLUNTEER_EMAIL));
+
+    verify(ngoNotifications).notifyAllNgos(
+            eq("Volunteer task update"),
+            contains("now in_progress"));
+}
+
+@Test
+void volunteerStatusUpdateNotifiesAssignedNgo() {
+    VolunteerTask assigned = task("ASSIGNED", VOLUNTEER_EMAIL);
+    
+    assigned.setAssignedNgoEmail("ngo@example.test");
+
+    when(tasks.findLockedById(62L)).thenReturn(Optional.of(assigned));
+    when(tasks.save(assigned)).thenReturn(assigned);
+
+    controller.status(62L, "IN_PROGRESS", principal(VOLUNTEER_EMAIL));
+
+    verify(ngoNotifications).notifyNgo(
+            eq("ngo@example.test"),
+            eq("Volunteer task update"),
+            contains("now in_progress"));
+    verify(ngoNotifications, never()).notifyAllNgos(anyString(), anyString());
+}
+
+@Test
+void adminStatusUpdateDoesNotSendVolunteerNotification() {
+    AppUser admin = new AppUser();
+    admin.setEmail("admin@example.test");
+    admin.setRole("ADMIN");
+
+    VolunteerTask available = task("AVAILABLE", null);
+    when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+    when(tasks.findLockedById(63L)).thenReturn(Optional.of(available));
+    when(tasks.save(available)).thenReturn(available);
+
+    controller.status(63L, "IN_PROGRESS", principal(admin.getEmail()));
+
+    verifyNoInteractions(ngoNotifications);
 }
 }
