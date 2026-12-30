@@ -139,4 +139,40 @@ class AccountControllerTest {
         assertEquals("private-hash", u.getPassword());
         verify(users).save(u);
     }
+    @Test
+void updateChangesLockedAccountInsteadOfUnlockedAccount() {
+    AppUser actor = account();
+
+    AppUser locked = new AppUser();
+    locked.setFullName("Original");
+    locked.setEmail(actor.getEmail());
+    locked.setRole(actor.getRole());
+    locked.setPassword("locked-hash");
+
+    when(users.findLockedByEmailAndRole(actor.getEmail(), actor.getRole()))
+            .thenReturn(Optional.of(locked));
+    when(users.save(locked)).thenReturn(locked);
+
+    var result = controller.update(
+            new ProfileUpdate("Locked Account Updated"), () -> actor.getEmail());
+
+    assertEquals("Locked Account Updated", result.fullName());
+    assertEquals("Original", actor.getFullName());
+    assertEquals("Locked Account Updated", locked.getFullName());
+    verify(users).save(locked);
+}
+
+@Test
+void updateTrimsNameBeforeSaving() {
+    AppUser u = account();
+    when(users.findLockedByEmailAndRole(u.getEmail(), u.getRole()))
+            .thenReturn(Optional.of(u));
+    when(users.save(u)).thenReturn(u);
+
+    var result = controller.update(
+            new ProfileUpdate("  Mahima  "), () -> u.getEmail());
+
+    assertEquals("Mahima", result.fullName());
+    verify(users).save(u);
+}
 }
