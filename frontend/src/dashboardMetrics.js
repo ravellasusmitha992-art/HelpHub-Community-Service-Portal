@@ -1,4 +1,4 @@
-const count=(rows,...statuses)=>rows.filter(row=>statuses.includes(row.status)).length;
+﻿const count=(rows,...statuses)=>rows.filter(row=>statuses.includes(row.status)).length;
 const card=(label,value,tab)=>({label,value,tab});
 
 export function dashboardMetrics(role,{requests=[],donations=[],tasks=[],notifications=[]}={}){
@@ -12,7 +12,7 @@ export function dashboardMetrics(role,{requests=[],donations=[],tasks=[],notific
     case 'NGO':
       return [card('Pending requests',count(requests,'PENDING'),'Community Requests'),card('Pending donations',count(donations,'PENDING'),'Donations'),card('Assigned work',count(tasks,'ASSIGNED','IN_PROGRESS'),'Volunteers'),card('Unread notifications',notifications.filter(row=>!row.read).length,'Notifications')];
     case 'ADMIN':
-      return [card('Help requests',requests.length,'Help Requests'),card('Pending requests',count(requests,'PENDING'),'Help Requests'),card('Donations',donations.length,'Donations'),card('Volunteer tasks',tasks.length,'Volunteer Tasks')];
+      return [card('Help requests',requests.length,'Help Requests'),card('Pending requests',count(requests,'PENDING'),'Help Requests'),card('Donations',donations.length,'Donations'),card('Volunteer tasks',tasks.length,'Volunteer Tasks'),card('Completed requests',count(requests,'COMPLETED'),'Help Requests')];
     default:return [];
   }
 }
