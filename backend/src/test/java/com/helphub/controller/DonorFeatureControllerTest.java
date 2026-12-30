@@ -171,6 +171,102 @@ class DonorFeatureControllerTest {
         verify(donations,times(1)).save(d);
     }
 
+    @Test
+    void nonDonorCannotAccessCampaignsOrPickups() {
+        AppUser user = new AppUser();
+        user.setEmail("user@example.test");
+        user.setRole("USER");
+
+        when(users.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+
+        assertEquals(403, assertThrows(ResponseStatusException.class,
+                () -> controller.activeCampaigns(principal(user.getEmail())))
+                .getStatusCode().value());
+
+        assertEquals(403, assertThrows(ResponseStatusException.class,
+                () -> controller.pickups(principal(user.getEmail())))
+                .getStatusCode().value());
+
+        verifyNoInteractions(campaigns, pickups);
+    }
+
+    @Test
+    void missingDonorCannotWithdrawDonation() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.empty());
+
+        assertEquals(401, assertThrows(ResponseStatusException.class,
+                () -> controller.withdraw(15L, principal(DONOR_EMAIL)))
+                .getStatusCode().value());
+
+        verifyNoInteractions(donations, pickups);
+    }
+
+    @Test
+    void donorCannotWithdrawDonationWithInvalidStatus() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+
+        Donation donation = new Donation();
+        donation.setDonorEmail(DONOR_EMAIL);
+        donation.setStatus("APPROVED");
+
+        when(donations.findLockedById(17L)).thenReturn(Optional.of(donation));
+
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> controller.withdraw(17L, principal(DONOR_EMAIL)))
+                .getStatusCode().value());
+
+        verify(donations, never()).save(any(Donation.class));
+    }
+
+    @Test
+    void donorCannotSchedulePickupForMoneyDonation() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+
+        Donation donation = new Donation();
+        donation.setDonorEmail(DONOR_EMAIL);
+        donation.setDonationType("Money");
+        donation.setStatus("PENDING");
+
+        when(donations.findLockedById(18L)).thenReturn(Optional.of(donation));
+
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> controller.schedulePickup(
+                        18L,
+                        new DonationPickupRequest(
+                                "10 Main Street",
+                                LocalDate.now().plusDays(1),
+                                LocalTime.of(10, 30)),
+                        principal(DONOR_EMAIL)))
+                .getStatusCode().value());
+
+        verify(pickups, never()).save(any(DonationPickup.class));
+    }
+
+    @Test
+    void donorCanCancelOnlyAnOwnedScheduledPickup() {
+        when(users.findByEmail(DONOR_EMAIL)).thenReturn(Optional.of(donor()));
+
+        DonationPickup pickup = new DonationPickup();
+        pickup.setDonorEmail(DONOR_EMAIL);
+        pickup.setStatus("SCHEDULED");
+
+        when(pickups.findByIdAndDonorEmail(25L, DONOR_EMAIL))
+                .thenReturn(Optional.of(pickup));
+        when(pickups.save(pickup)).thenReturn(pickup);
+
+        DonationPickup cancelled = controller.cancelPickup(
+                25L, principal(DONOR_EMAIL));
+
+        assertEquals("CANCELLED", cancelled.getStatus());
+
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> controller.cancelPickup(25L, principal(DONOR_EMAIL)))
+                .getStatusCode().value());
+
+        verify(pickups, times(1)).save(pickup);
+    }
+
+
     private AppUser donor() {
         AppUser donor = new AppUser();
         donor.setEmail(DONOR_EMAIL);
