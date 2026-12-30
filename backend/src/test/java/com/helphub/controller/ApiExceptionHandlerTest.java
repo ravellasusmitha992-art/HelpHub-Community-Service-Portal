@@ -47,4 +47,37 @@ class ApiExceptionHandlerTest {
         assertEquals("Check the request fields and their format.",
                 response.getBody().get("message"));
     }
+        @Test
+    void returnsUnauthorizedStatusWithCustomMessage() {
+        ResponseEntity<Map<String, String>> response =
+                handler.status(new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "Please login again"));
+
+        assertEquals(401, response.getStatusCode().value());
+        assertEquals("Please login again", response.getBody().get("message"));
+    }
+
+    @Test
+    void handlesMissingRequestParameter() throws Exception {
+        var error = new org.springframework.web.bind.MissingServletRequestParameterException(
+                "email", "String");
+
+        ResponseEntity<Map<String, String>> response = handler.malformed(error);
+
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("Check the request fields and their format.",
+                response.getBody().get("message"));
+    }
+
+    @Test
+    void handlesUnreadableRequestBody() {
+        var error = new org.springframework.http.converter.HttpMessageNotReadableException(
+                "Invalid request body");
+
+        ResponseEntity<Map<String, String>> response = handler.malformed(error);
+
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("Check the request fields and their format.",
+                response.getBody().get("message"));
+    }
 }
