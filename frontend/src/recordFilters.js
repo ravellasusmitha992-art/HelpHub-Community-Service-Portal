@@ -7,6 +7,33 @@ const timestamp = value => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+const priorityRank = { LOW: 1, MEDIUM: 2, HIGH: 3 };
+const getPriorityRank = value => {
+  const key = String(value ?? '').trim().toUpperCase();
+  return Object.hasOwn(priorityRank, key) ? priorityRank[key] : null;
+};
+const compareByDate = (a, b, order) => {
+  const aTime = timestamp(a.createdAt);
+  const bTime = timestamp(b.createdAt);
+  if (aTime === null && bTime !== null) return 1;
+  if (aTime !== null && bTime === null) return -1;
+  if (aTime !== null && bTime !== null && aTime !== bTime) {
+    return order === 'oldest' ? aTime - bTime : bTime - aTime;
+  }
+  const idDiff = (Number(a.id) || 0) - (Number(b.id) || 0);
+  return order === 'oldest' ? idDiff : -idDiff;
+};
+const compareByPriority = (a, b, priorityOrder) => {
+  const aRank = getPriorityRank(a.priority);
+  const bRank = getPriorityRank(b.priority);
+  if (aRank === null && bRank !== null) return 1;
+  if (aRank !== null && bRank === null) return -1;
+  if (aRank !== null && bRank !== null && aRank !== bRank) {
+    return priorityOrder === 'lowest' ? aRank - bRank : bRank - aRank;
+  }
+  return 0;
+};
+
 export const defaultRequestFilters = {
   query: '',
   category: 'ALL',
@@ -15,13 +42,15 @@ export const defaultRequestFilters = {
   location: '',
   start: '',
   end: '',
-  sort: 'newest'
+  sort: 'newest',
+  prioritySort: 'none'
 };
 
 export function filterRequests(rows, options = {}) {
-  const { status, category, priority, location, start, end, query, sort = 'newest' } = options;
+  const { status, category, priority, location, start, end, query, sort = 'newest', prioritySort = 'none' } = options;
   if (start && end && start > end) return [];
-  const order = sort === 'oldest' ? 'oldest' : 'newest';
+  const dateOrder = sort === 'oldest' ? 'oldest' : 'newest';
+  const priorityOrder = prioritySort === 'highest' || prioritySort === 'lowest' ? prioritySort : 'none';
   return rows.filter(row => {
     const date = String(row.createdAt ?? '').slice(0, 10);
     return choice(row.status, status) && choice(row.category, category)
@@ -31,15 +60,11 @@ export function filterRequests(rows, options = {}) {
       && (!end || (date && date <= end))
       && matches([row.category, row.description, row.location], query);
   }).sort((a, b) => {
-    const aTime = timestamp(a.createdAt);
-    const bTime = timestamp(b.createdAt);
-    if (aTime === null && bTime !== null) return 1;
-    if (aTime !== null && bTime === null) return -1;
-    if (aTime !== null && bTime !== null && aTime !== bTime) {
-      return order === 'oldest' ? aTime - bTime : bTime - aTime;
+    if (priorityOrder !== 'none') {
+      const priorityDiff = compareByPriority(a, b, priorityOrder);
+      if (priorityDiff !== 0) return priorityDiff;
     }
-    const idDiff = (Number(a.id) || 0) - (Number(b.id) || 0);
-    return order === 'oldest' ? idDiff : -idDiff;
+    return compareByDate(a, b, dateOrder);
   });
 }
 
