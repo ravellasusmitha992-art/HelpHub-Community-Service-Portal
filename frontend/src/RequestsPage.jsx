@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import RequestEditor from './RequestEditor.jsx';
 import {copyRequestId} from './copyRequestId.js';
+import {REQUEST_DESCRIPTION_MAX_LENGTH, formatDescriptionCount} from './requestDescription.js';
 import {defaultRequestFilters, filterRequests} from './recordFilters.js';
 import {Status} from './OverviewContent.jsx';
 
@@ -13,7 +14,7 @@ export function RaiseRequest({onSubmit,busy}){
     <form className="embedded-form" onSubmit={e=>{e.preventDefault();onSubmit(form,()=>setForm({category:'Food',description:'',location:'',priority:'MEDIUM'}))}}>
       <div className="form-grid"><label>Category<select name="category" value={form.category} onChange={change}>{categories.map(x=><option key={x}>{x}</option>)}</select></label><label>Priority<select name="priority" value={form.priority} onChange={change}>{priorities.map(x=><option key={x}>{x}</option>)}</select></label>
         <label className="span-all">Location<input name="location" placeholder="Area or community" maxLength={255} required value={form.location} onChange={change}/></label>
-        <label className="span-all">Description<textarea name="description" placeholder="Describe the help needed" maxLength={255} required value={form.description} onChange={change}/><small>{form.description.length}/255 characters</small></label>
+        <label className="span-all">Description<textarea name="description" placeholder="Describe the help needed" maxLength={REQUEST_DESCRIPTION_MAX_LENGTH} required value={form.description} onChange={change}/><small>{formatDescriptionCount(form.description)}</small></label>
       </div><button className="primary" disabled={busy}>{busy?'Submitting…':'Submit request'}</button>
     </form>
   </section>;
