@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import CopyIdButton from './CopyIdButton.jsx';
+import DonationStatusSummary from './DonationStatusSummary.jsx';
 import {copyDonationId} from './copyDonationId.js';
 import {donationHistory,donationCsv} from './donationHistory.js';
 
@@ -31,6 +32,7 @@ export default function DonationHistory({donations,onWithdraw,busy=false}) {
       <button type="button" onClick={()=>{setQuery('');setStatus('ALL');setType('ALL');setTypeSort('none')}}>Reset</button>
     </div>
     <div className="notification-toolbar"><p aria-live="polite">{rows.length} of {donations.length} donations</p><button type="button" disabled={!rows.length} onClick={download}>Export CSV</button></div>
+    <DonationStatusSummary donations={rows}/>
     <div className="panel">
       {!rows.length?<p>{donations.length?'No matching donations.':'No donations recorded yet.'}</p>:rows.map(row=><article className="item" key={row.id}>
         <div><b>#{row.id} <CopyIdButton id={row.id} label="donation ID" onCopy={copyDonationId}/> · {row.donationType}</b><p>{row.itemOrAmount}</p><small>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'Date unavailable'}{row.campaignId?' · Campaign #'+row.campaignId:''}</small></div>

@@ -1,5 +1,20 @@
 const normalize = value => String(value ?? '').trim().toLowerCase();
 
+export const DONATION_STATUSES = ['PENDING', 'APPROVED', 'RECEIVED', 'COMPLETED', 'CANCELLED'];
+
+export function donationStatusSummary(donations = []) {
+  const counts = Object.fromEntries(DONATION_STATUSES.map(status => [status, 0]));
+  let other = 0;
+  const rows = Array.isArray(donations) ? donations : [];
+  for (const row of rows) {
+    const raw = String(row?.status ?? '').trim().toUpperCase();
+    const status = raw || 'PENDING';
+    if (Object.hasOwn(counts, status)) counts[status] += 1;
+    else other += 1;
+  }
+  return { total: rows.length, counts, other };
+}
+
 const compareByDate = (a, b) => {
   const date = (Date.parse(b.createdAt)||0) - (Date.parse(a.createdAt)||0);
   return date || (Number(b.id)||0)-(Number(a.id)||0);
