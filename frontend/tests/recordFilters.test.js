@@ -150,3 +150,54 @@ test('task tabs and status filters only expose relevant rows', () => {
   assert.deepEqual(filterVolunteerTasks(tasks,'My Tasks','ASSIGNED','').map(x=>x.id),[2]);
   assert.deepEqual(filterVolunteerTasks(tasks,'Activity History','ASSIGNED','food').map(x=>x.id),[4]);
 });
+test('volunteer task name sorting preserves default order and supports A-Z and Z-A without mutating input', () => {
+  const rows = [
+    {id:1,status:'AVAILABLE',title:'Medical camp',location:'Guntur'},
+    {id:2,status:'AVAILABLE',title:'Book drive',location:'Nambur'},
+    {id:3,status:'AVAILABLE',title:'Food distribution',location:'Guntur'},
+    {id:4,status:'AVAILABLE',title:'Cleanup',location:'Nambur'}
+  ];
+  const originalOrder = rows.map(x=>x.id);
+  assert.deepEqual(filterVolunteerTasks(rows,'Available Tasks','ALL','').map(x=>x.id),[1,2,3,4]);
+  assert.deepEqual(filterVolunteerTasks(rows,'Available Tasks','ALL','','none').map(x=>x.id),[1,2,3,4]);
+  assert.deepEqual(filterVolunteerTasks(rows,'Available Tasks','ALL','','invalid').map(x=>x.id),[1,2,3,4]);
+  assert.deepEqual(filterVolunteerTasks(rows,'Available Tasks','ALL','','asc').map(x=>x.id),[2,4,3,1]);
+  assert.deepEqual(filterVolunteerTasks(rows,'Available Tasks','ALL','','desc').map(x=>x.id),[1,3,4,2]);
+  assert.deepEqual(rows.map(x=>x.id),originalOrder);
+});
+test('volunteer task name sorting places missing and empty names at the end', () => {
+  const rows = [
+    {id:1,status:'AVAILABLE',title:'',location:'Guntur'},
+    {id:2,status:'AVAILABLE',title:'Food drive',location:'Guntur'},
+    {id:3,status:'AVAILABLE',title:undefined,location:'Guntur'},
+    {id:4,status:'AVAILABLE',title:'Book drive',location:'Nambur'},
+    {id:5,status:'AVAILABLE',title:null,location:'Guntur'},
+    {id:6,status:'AVAILABLE',title:'   ',location:'Guntur'}
+  ];
+  assert.deepEqual(filterVolunteerTasks(rows,'Available Tasks','ALL','','asc').map(x=>x.id),[4,2,1,3,5,6]);
+  assert.deepEqual(filterVolunteerTasks(rows,'Available Tasks','ALL','','desc').map(x=>x.id),[2,4,1,3,5,6]);
+});
+test('volunteer task name sorting breaks equal name ties consistently by task ID', () => {
+  const firstOrder = [
+    {id:10,status:'AVAILABLE',title:'Food drive',location:'Guntur'},
+    {id:2,status:'AVAILABLE',title:'food drive',location:'Nambur'},
+    {id:5,status:'AVAILABLE',title:'Cleanup',location:'Guntur'}
+  ];
+  const reversedOrder = [firstOrder[1],firstOrder[2],firstOrder[0]];
+  assert.deepEqual(filterVolunteerTasks(firstOrder,'Available Tasks','ALL','','asc').map(x=>x.id),[5,2,10]);
+  assert.deepEqual(filterVolunteerTasks(reversedOrder,'Available Tasks','ALL','','asc').map(x=>x.id),[5,2,10]);
+  assert.deepEqual(filterVolunteerTasks(firstOrder,'Available Tasks','ALL','','desc').map(x=>x.id),[2,10,5]);
+  assert.deepEqual(filterVolunteerTasks(reversedOrder,'Available Tasks','ALL','','desc').map(x=>x.id),[2,10,5]);
+});
+test('volunteer task name sorting applies after existing tab, status and search filters', () => {
+  const rows = [
+    {id:1,status:'ASSIGNED',title:'Shelter meal',location:'Guntur'},
+    {id:2,status:'IN_PROGRESS',title:'Ambulance meal',location:'Guntur'},
+    {id:3,status:'ASSIGNED',title:'Community meal',location:'Guntur'},
+    {id:4,status:'AVAILABLE',title:'Aid meal',location:'Guntur'},
+    {id:5,status:'ASSIGNED',title:'Cleanup',location:'Nambur'}
+  ];
+  assert.deepEqual(filterVolunteerTasks(rows,'My Tasks','ASSIGNED','meal','asc').map(x=>x.id),[3,1]);
+  assert.deepEqual(filterVolunteerTasks(rows,'My Tasks','ASSIGNED','meal','desc').map(x=>x.id),[1,3]);
+  assert.deepEqual(filterVolunteerTasks(rows,'My Tasks','ALL','meal','asc').map(x=>x.id),[2,3,1]);
+});
