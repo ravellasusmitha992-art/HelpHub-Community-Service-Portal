@@ -68,12 +68,26 @@ export function filterRequests(rows, options = {}) {
   });
 }
 
-export function filterVolunteerTasks(rows, tab, status, query) {
-  if (tab === 'Activity History') return rows.filter(row => row.status === 'COMPLETED');
-  return rows.filter(row => {
-    const eligible = tab === 'Available Tasks'
-      ? row.status === 'AVAILABLE'
-      : tab === 'My Tasks' && ['ASSIGNED', 'IN_PROGRESS'].includes(row.status) && choice(row.status, status);
-    return eligible && matches([row.title, row.location], query);
+export function filterVolunteerTasks(rows, tab, status, query, nameSort = 'none') {
+  const filtered = tab === 'Activity History'
+    ? rows.filter(row => row.status === 'COMPLETED')
+    : rows.filter(row => {
+        const eligible = tab === 'Available Tasks'
+          ? row.status === 'AVAILABLE'
+          : tab === 'My Tasks' && ['ASSIGNED', 'IN_PROGRESS'].includes(row.status) && choice(row.status, status);
+        return eligible && matches([row.title, row.location], query);
+      });
+  const order = nameSort === 'asc' || nameSort === 'desc' ? nameSort : 'none';
+  if (order === 'none') return filtered;
+  return filtered.sort((a, b) => {
+    const aTitle = text(a.title);
+    const bTitle = text(b.title);
+    if (!aTitle && bTitle) return 1;
+    if (aTitle && !bTitle) return -1;
+    if (aTitle && bTitle) {
+      const diff = order === 'asc' ? aTitle.localeCompare(bTitle) : bTitle.localeCompare(aTitle);
+      if (diff !== 0) return diff;
+    }
+    return (Number(a.id) || 0) - (Number(b.id) || 0);
   });
 }
