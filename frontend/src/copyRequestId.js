@@ -1,10 +1,5 @@
-export async function copyRequestId(id, clipboard = globalThis.navigator?.clipboard) {
-  if (id === null || id === undefined || id === '') return false;
-  if (!clipboard || typeof clipboard.writeText !== 'function') return false;
-  try {
-    await clipboard.writeText(String(id));
-    return true;
-  } catch {
-    return false;
-  }
+import {copyToClipboard} from './clipboard.js';
+
+export function copyRequestId(id, clipboard = globalThis.navigator?.clipboard) {
+  return copyToClipboard(id, clipboard);
 }

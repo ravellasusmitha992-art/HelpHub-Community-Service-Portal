@@ -1,4 +1,6 @@
 import React, {useState} from 'react';
+import CopyIdButton from './CopyIdButton.jsx';
+import {copyDonationId} from './copyDonationId.js';
 import {donationHistory,donationCsv} from './donationHistory.js';
 
 export default function DonationHistory({donations,onWithdraw,busy=false}) {
@@ -29,7 +31,7 @@ export default function DonationHistory({donations,onWithdraw,busy=false}) {
     <div className="notification-toolbar"><p aria-live="polite">{rows.length} of {donations.length} donations</p><button type="button" disabled={!rows.length} onClick={download}>Export CSV</button></div>
     <div className="panel">
       {!rows.length?<p>{donations.length?'No matching donations.':'No donations recorded yet.'}</p>:rows.map(row=><article className="item" key={row.id}>
-        <div><b>#{row.id} · {row.donationType}</b><p>{row.itemOrAmount}</p><small>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'Date unavailable'}{row.campaignId?' · Campaign #'+row.campaignId:''}</small></div>
+        <div><b>#{row.id} <CopyIdButton id={row.id} label="donation ID" onCopy={copyDonationId}/> · {row.donationType}</b><p>{row.itemOrAmount}</p><small>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'Date unavailable'}{row.campaignId?' · Campaign #'+row.campaignId:''}</small></div>
         <div className="history-actions"><span className="history-status">{row.status||'PENDING'}</span>
         {row.status==='PENDING'&&onWithdraw&&<button disabled={busy} onClick={()=>{if(window.confirm('Withdraw this pending donation?'))onWithdraw(row.id)}}>Withdraw</button>}</div>
       </article>)}
