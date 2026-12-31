@@ -7,9 +7,10 @@ export default function DonationHistory({donations,onWithdraw,busy=false}) {
   const [query,setQuery] = useState('');
   const [status,setStatus] = useState('ALL');
   const [type,setType] = useState('ALL');
+  const [typeSort,setTypeSort] = useState('none');
   const types = [...new Set(donations.map(row=>row.donationType).filter(Boolean))].sort();
   const statuses = [...new Set(donations.map(row=>row.status||'PENDING'))].sort();
-  const rows = donationHistory(donations,{status,type,query});
+  const rows = donationHistory(donations,{status,type,query,typeSort});
   function download() {
     const url = URL.createObjectURL(new Blob([donationCsv(rows)],{type:'text/csv;charset=utf-8'}));
     const link = document.createElement('a');
@@ -26,7 +27,8 @@ export default function DonationHistory({donations,onWithdraw,busy=false}) {
       <label>Search<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Donation, item or reference"/></label>
       <label>Status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="ALL">All statuses</option>{statuses.map(s=><option key={s}>{s}</option>)}</select></label>
       <label>Type<select value={type} onChange={e=>setType(e.target.value)}><option value="ALL">All types</option>{types.map(t=><option key={t}>{t}</option>)}</select></label>
-      <button type="button" onClick={()=>{setQuery('');setStatus('ALL');setType('ALL')}}>Reset</button>
+      <label>Type sort<select value={typeSort} onChange={e=>setTypeSort(e.target.value)}><option value="none">Default (newest)</option><option value="asc">Type: A–Z</option><option value="desc">Type: Z–A</option></select></label>
+      <button type="button" onClick={()=>{setQuery('');setStatus('ALL');setType('ALL');setTypeSort('none')}}>Reset</button>
     </div>
     <div className="notification-toolbar"><p aria-live="polite">{rows.length} of {donations.length} donations</p><button type="button" disabled={!rows.length} onClick={download}>Export CSV</button></div>
     <div className="panel">
