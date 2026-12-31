@@ -1,5 +1,7 @@
 import React,{useState} from 'react';
 import {Status} from './OverviewContent.jsx';
+import CopyIdButton from './CopyIdButton.jsx';
+import {copyDonationId} from './copyDonationId.js';
 import {donationHistory} from './donationHistory.js';
 const types=['Food','Clothes','Money','Medical supplies','Books'];
 export function DonationForm({onSubmit,busy,anonymous,setAnonymous}){
@@ -18,7 +20,7 @@ export default function DonationsPage({role,rows,busy,loading,onStatus,onClaim})
   const matching=donationHistory(rows,{status,type,query});
   return <section className="panel"><div className="panel-heading"><div><h2>{role==='NGO'?'Donation processing':'Donation records'}</h2><p>{matching.length} of {rows.length} records</p></div><button className="secondary" onClick={()=>{setStatus('ALL');setType('ALL');setQuery('')}}>Reset</button></div>
     <div className="filter-toolbar"><label>Search<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search donations or items"/></label><label>Type<select value={type} onChange={e=>setType(e.target.value)}><option value="ALL">All donation types</option>{types.map(x=><option key={x}>{x}</option>)}</select></label><label>Status<select value={status} onChange={e=>setStatus(e.target.value)}>{['ALL','PENDING','APPROVED','RECEIVED','COMPLETED','CANCELLED'].map(x=><option key={x}>{x}</option>)}</select></label></div>
-    {loading?<p role="status">Loading donations…</p>:!matching.length?<div className="empty-state"><strong>No matching donations</strong><p>Donation records will appear here.</p></div>:matching.map(row=><article key={row.id} className="item"><div><strong>{row.donationType} · #{row.id}</strong><p>{row.itemOrAmount}</p><p>{row.donorName}{row.donorEmail?' · '+row.donorEmail:''}</p><small>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'Date unavailable'}</small></div><Status value={row.status}/>
+    {loading?<p role="status">Loading donations…</p>:!matching.length?<div className="empty-state"><strong>No matching donations</strong><p>Donation records will appear here.</p></div>:matching.map(row=><article key={row.id} className="item"><div><strong>{row.donationType} · #{row.id} <CopyIdButton id={row.id} label="donation ID" onCopy={copyDonationId}/></strong><p>{row.itemOrAmount}</p><p>{row.donorName}{row.donorEmail?' · '+row.donorEmail:''}</p><small>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'Date unavailable'}</small></div><Status value={row.status}/>
       {role==='NGO'&&(!row.status||row.status==='PENDING')&&<button disabled={busy} onClick={()=>onStatus(row.id,'APPROVED')}>Approve</button>}
       {role==='NGO'&&row.status==='APPROVED'&&!row.ngoEmail&&<button disabled={busy} onClick={()=>onClaim(row.id)}>Claim donation</button>}
       {role==='NGO'&&row.status==='APPROVED'&&row.ngoEmail&&<button disabled={busy} onClick={()=>onStatus(row.id,'RECEIVED')}>Mark received</button>}
