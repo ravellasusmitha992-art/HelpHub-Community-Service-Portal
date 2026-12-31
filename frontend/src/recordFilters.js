@@ -1,3 +1,5 @@
+import {compareByServiceHours} from './volunteerHistory.js';
+
 const text = value => String(value ?? '').trim().toLowerCase();
 const matches = (values, query) => !text(query) || values.some(value => text(value).includes(text(query)));
 const choice = (value, selected) => !selected || selected === 'ALL' || value === selected;
@@ -68,7 +70,7 @@ export function filterRequests(rows, options = {}) {
   });
 }
 
-export function filterVolunteerTasks(rows, tab, status, query, nameSort = 'none') {
+export function filterVolunteerTasks(rows, tab, status, query, nameSort = 'none', hoursSort = 'none') {
   const filtered = tab === 'Activity History'
     ? rows.filter(row => row.status === 'COMPLETED')
     : rows.filter(row => {
@@ -77,16 +79,23 @@ export function filterVolunteerTasks(rows, tab, status, query, nameSort = 'none'
           : tab === 'My Tasks' && ['ASSIGNED', 'IN_PROGRESS'].includes(row.status) && choice(row.status, status);
         return eligible && matches([row.title, row.location], query);
       });
-  const order = nameSort === 'asc' || nameSort === 'desc' ? nameSort : 'none';
-  if (order === 'none') return filtered;
+  const hoursOrder = hoursSort === 'highest' || hoursSort === 'lowest' ? hoursSort : 'none';
+  const nameOrder = nameSort === 'asc' || nameSort === 'desc' ? nameSort : 'none';
+  if (hoursOrder === 'none' && nameOrder === 'none') return filtered;
   return filtered.sort((a, b) => {
-    const aTitle = text(a.title);
-    const bTitle = text(b.title);
-    if (!aTitle && bTitle) return 1;
-    if (aTitle && !bTitle) return -1;
-    if (aTitle && bTitle) {
-      const diff = order === 'asc' ? aTitle.localeCompare(bTitle) : bTitle.localeCompare(aTitle);
-      if (diff !== 0) return diff;
+    if (hoursOrder !== 'none') {
+      const hoursDiff = compareByServiceHours(a, b, hoursOrder);
+      if (hoursDiff !== 0) return hoursDiff;
+    }
+    if (nameOrder !== 'none') {
+      const aTitle = text(a.title);
+      const bTitle = text(b.title);
+      if (!aTitle && bTitle) return 1;
+      if (aTitle && !bTitle) return -1;
+      if (aTitle && bTitle) {
+        const diff = nameOrder === 'asc' ? aTitle.localeCompare(bTitle) : bTitle.localeCompare(aTitle);
+        if (diff !== 0) return diff;
+      }
     }
     return (Number(a.id) || 0) - (Number(b.id) || 0);
   });

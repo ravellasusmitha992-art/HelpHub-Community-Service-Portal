@@ -201,3 +201,19 @@ test('volunteer task name sorting applies after existing tab, status and search 
   assert.deepEqual(filterVolunteerTasks(rows,'My Tasks','ASSIGNED','meal','desc').map(x=>x.id),[1,3]);
   assert.deepEqual(filterVolunteerTasks(rows,'My Tasks','ALL','meal','asc').map(x=>x.id),[2,3,1]);
 });
+test('volunteer activity history sorts by serviceHours after filtering without mutating input', () => {
+  const rows = [
+    {id:1,status:'COMPLETED',title:'Food drive',serviceHours:1.5},
+    {id:2,status:'COMPLETED',title:'Cleanup',serviceHours:null},
+    {id:3,status:'ASSIGNED',title:'Pending',serviceHours:10},
+    {id:4,status:'COMPLETED',title:'Medical camp',serviceHours:4},
+    {id:5,status:'COMPLETED',title:'Book drive',serviceHours:'bad'},
+    {id:6,status:'COMPLETED',title:'Relief',serviceHours:0},
+    {id:7,status:'COMPLETED',title:'Shelter',serviceHours:1.5}
+  ];
+  const originalOrder = rows.map(x=>x.id);
+  assert.deepEqual(filterVolunteerTasks(rows,'Activity History','ALL','','none','none').map(x=>x.id),[1,2,4,5,6,7]);
+  assert.deepEqual(filterVolunteerTasks(rows,'Activity History','ALL','','none','highest').map(x=>x.id),[4,1,7,6,2,5]);
+  assert.deepEqual(filterVolunteerTasks(rows,'Activity History','ALL','','none','lowest').map(x=>x.id),[6,1,7,4,2,5]);
+  assert.deepEqual(rows.map(x=>x.id),originalOrder);
+});
