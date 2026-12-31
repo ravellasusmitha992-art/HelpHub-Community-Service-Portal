@@ -1,5 +1,6 @@
-import React,{useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import RequestEditor from './RequestEditor.jsx';
+import {copyRequestId} from './copyRequestId.js';
 import {defaultRequestFilters, filterRequests} from './recordFilters.js';
 import {Status} from './OverviewContent.jsx';
 
@@ -18,7 +19,18 @@ export function RaiseRequest({onSubmit,busy}){
   </section>;
 }
 export default function RequestsPage({role,requests,volunteers,loading,onEdit,onCancel,onStatus,onAssign,busy}){
-  const [filters,setFilters]=useState(defaultRequestFilters),[choices,setChoices]=useState({});
+  const [filters,setFilters]=useState(defaultRequestFilters),[choices,setChoices]=useState({}),[copyStatus,setCopyStatus]=useState({});
+  const copyTimers=useRef({});
+  useEffect(()=>()=>{Object.values(copyTimers.current).forEach(clearTimeout);},[]);
+  const handleCopyId=async id=>{
+    const copied=await copyRequestId(id),key=String(id);
+    if(copyTimers.current[key])clearTimeout(copyTimers.current[key]);
+    setCopyStatus(v=>({...v,[key]:copied?'copied':'failed'}));
+    copyTimers.current[key]=setTimeout(()=>{
+      setCopyStatus(v=>{if(!(key in v))return v;const next={...v};delete next[key];return next;});
+      delete copyTimers.current[key];
+    },2000);
+  };
   const matching=filterRequests(requests,filters),change=e=>setFilters(v=>({...v,[e.target.name]:e.target.value}));
   const isNgo=role==='NGO',isAdmin=role==='ADMIN';
   return <section className="panel"><div className="panel-heading"><div><h2>{role==='USER'?'My help requests':'Community help requests'}</h2><p>{matching.length} of {requests.length} requests</p></div><button className="secondary" onClick={()=>setFilters(defaultRequestFilters)}>Reset filters</button></div>
@@ -31,7 +43,8 @@ export default function RequestsPage({role,requests,volunteers,loading,onEdit,on
     {filters.start&&filters.end&&filters.start>filters.end&&<p className="error" role="alert">End date must not precede the start date.</p>}
     {loading?<p role="status">Loading requests…</p>:matching.length===0?<div className="empty-state"><strong>No matching requests</strong><p>Requests will be shown here when available.</p></div>:matching.map(row=>{
       const canEdit=role==='USER'&&row.status==='PENDING'&&!row.managedByNgoEmail&&!row.assignedVolunteerEmail;
-      return <article className="item request-row" key={row.id}><div><strong>{row.category} · {row.requesterName} <small>#{row.id}</small></strong><p>{row.description}</p><p>{row.location} · {row.priority||'MEDIUM'} priority</p><small>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'Date unavailable'}{isNgo&&row.requesterEmail?' · '+row.requesterEmail:''}</small>{row.assignedVolunteerEmail&&isNgo&&<p>Volunteer: {volunteers.find(v=>v.email===row.assignedVolunteerEmail)?.fullName||row.assignedVolunteerEmail}</p>}</div>
+      const copyState=copyStatus[String(row.id)];
+      return <article className="item request-row" key={row.id}><div><strong>{row.category} · {row.requesterName} <small>#{row.id}</small> <button type="button" className={`copy-id-button${copyState?' '+copyState:''}`} aria-label={copyState==='copied'?`Copied request ID ${row.id}`:copyState==='failed'?`Failed to copy request ID ${row.id}`:`Copy request ID ${row.id}`} onClick={()=>handleCopyId(row.id)}>{copyState==='copied'?'Copied!':copyState==='failed'?'Copy failed':'Copy ID'}</button></strong><p>{row.description}</p><p>{row.location} · {row.priority||'MEDIUM'} priority</p><small>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'Date unavailable'}{isNgo&&row.requesterEmail?' · '+row.requesterEmail:''}</small>{row.assignedVolunteerEmail&&isNgo&&<p>Volunteer: {volunteers.find(v=>v.email===row.assignedVolunteerEmail)?.fullName||row.assignedVolunteerEmail}</p>}</div>
         <Status value={row.status}/>
         {canEdit&&<><RequestEditor request={row} onSave={onEdit}/><button type="button" disabled={busy} onClick={()=>{if(window.confirm('Cancel this pending request?'))onCancel(row.id)}}>Cancel request</button></>}
         {(isNgo||isAdmin)&&row.status==='PENDING'&&<div className="record-actions"><button disabled={busy} onClick={()=>onStatus(row.id,'APPROVED')}>Approve</button><button disabled={busy} onClick={()=>onStatus(row.id,'REJECTED')}>Reject</button></div>}
