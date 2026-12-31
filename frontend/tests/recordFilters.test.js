@@ -74,17 +74,70 @@ test('defaultRequestFilters resets all filters and restores newest-first sort', 
     location:'',
     start:'',
     end:'',
-    sort:'newest'
+    sort:'newest',
+    prioritySort:'none'
   });
   const rows = [
     {id:1, status:'PENDING', category:'Food', location:'Guntur', createdAt:'2026-12-10T10:00:00Z'},
     {id:2, status:'COMPLETED', category:'Medical', location:'Nambur', createdAt:'2026-12-12T10:00:00Z'}
   ];
-  const active = {query:'meal', category:'Food', priority:'HIGH', status:'PENDING', location:'Guntur', start:'2026-12-10', end:'2026-12-11', sort:'oldest'};
+  const active = {query:'meal', category:'Food', priority:'HIGH', status:'PENDING', location:'Guntur', start:'2026-12-10', end:'2026-12-11', sort:'oldest', prioritySort:'highest'};
   assert.deepEqual(filterRequests(rows,active).map(x=>x.id),[]);
   const reset = {...defaultRequestFilters};
   assert.equal(reset.sort,'newest');
+  assert.equal(reset.prioritySort,'none');
   assert.deepEqual(filterRequests(rows,reset).map(x=>x.id),[2,1]);
+});
+test('request priority sorting supports highest and lowest first without mutating input', () => {
+  const rows = [
+    {id:1, priority:'LOW', createdAt:'2026-12-12T10:00:00Z'},
+    {id:2, priority:'HIGH', createdAt:'2026-12-10T10:00:00Z'},
+    {id:3, priority:'MEDIUM', createdAt:'2026-12-11T10:00:00Z'}
+  ];
+  const inputOrder = rows.map(x=>x.id);
+  assert.deepEqual(filterRequests(rows,{prioritySort:'highest'}).map(x=>x.id),[2,3,1]);
+  assert.deepEqual(filterRequests(rows,{prioritySort:'lowest'}).map(x=>x.id),[1,3,2]);
+  assert.deepEqual(filterRequests(rows,{prioritySort:'invalid'}).map(x=>x.id),[1,3,2]);
+  assert.deepEqual(rows.map(x=>x.id),inputOrder);
+});
+test('request priority sorting keeps missing and unrecognized priorities at the end', () => {
+  const rows = [
+    {id:1, priority:undefined, createdAt:'2026-12-14T10:00:00Z'},
+    {id:2, priority:'MEDIUM', createdAt:'2026-12-10T10:00:00Z'},
+    {id:3, priority:'UNKNOWN', createdAt:'2026-12-13T10:00:00Z'},
+    {id:4, priority:'LOW', createdAt:'2026-12-12T10:00:00Z'},
+    {id:5, priority:null, createdAt:'2026-12-15T10:00:00Z'},
+    {id:6, priority:'HIGH', createdAt:'2026-12-09T10:00:00Z'},
+    {id:7, priority:'', createdAt:'2026-12-11T10:00:00Z'}
+  ];
+  assert.deepEqual(filterRequests(rows,{prioritySort:'highest'}).map(x=>x.id),[6,2,4,5,1,3,7]);
+  assert.deepEqual(filterRequests(rows,{prioritySort:'lowest'}).map(x=>x.id),[4,2,6,5,1,3,7]);
+});
+test('request priority sorting breaks equal priority ties using request date sorting', () => {
+  const rows = [
+    {id:1, priority:'HIGH', createdAt:'2026-12-10T10:00:00Z'},
+    {id:2, priority:'HIGH', createdAt:'2026-12-12T10:00:00Z'},
+    {id:3, priority:'MEDIUM', createdAt:'2026-12-11T10:00:00Z'},
+    {id:4, priority:'MEDIUM', createdAt:'2026-12-13T10:00:00Z'},
+    {id:5, priority:'LOW', createdAt:'2026-12-09T10:00:00Z'},
+    {id:6, priority:'LOW', createdAt:'2026-12-14T10:00:00Z'}
+  ];
+  assert.deepEqual(filterRequests(rows,{prioritySort:'highest', sort:'newest'}).map(x=>x.id),[2,1,4,3,6,5]);
+  assert.deepEqual(filterRequests(rows,{prioritySort:'highest', sort:'oldest'}).map(x=>x.id),[1,2,3,4,5,6]);
+  assert.deepEqual(filterRequests(rows,{prioritySort:'lowest', sort:'newest'}).map(x=>x.id),[6,5,4,3,2,1]);
+  assert.deepEqual(filterRequests(rows,{prioritySort:'lowest', sort:'oldest'}).map(x=>x.id),[5,6,3,4,1,2]);
+});
+test('request priority sorting preserves existing filters', () => {
+  const rows = [
+    {id:1, status:'PENDING', category:'Food', location:'Guntur', description:'Meal pack', priority:'LOW', createdAt:'2026-12-11T10:00:00Z'},
+    {id:2, status:'COMPLETED', category:'Food', location:'Guntur', description:'Meal pack', priority:'HIGH', createdAt:'2026-12-12T10:00:00Z'},
+    {id:3, status:'PENDING', category:'Food', location:'Guntur', description:'Meal pack', priority:'HIGH', createdAt:'2026-12-10T10:00:00Z'},
+    {id:4, status:'PENDING', category:'Medical', location:'Guntur', description:'Meal pack', priority:'MEDIUM', createdAt:'2026-12-12T10:00:00Z'},
+    {id:5, status:'PENDING', category:'Food', location:'Guntur', description:'Meal pack', priority:'MEDIUM', createdAt:'2026-12-13T10:00:00Z'}
+  ];
+  const filters = {query:'meal', status:'PENDING', category:'Food', location:'guntur', start:'2026-12-10', end:'2026-12-13'};
+  assert.deepEqual(filterRequests(rows,{...filters, prioritySort:'highest'}).map(x=>x.id),[3,5,1]);
+  assert.deepEqual(filterRequests(rows,{...filters, prioritySort:'lowest'}).map(x=>x.id),[1,5,3]);
 });
 const tasks = [
   {id:1,status:'AVAILABLE',title:'Food drive',location:'Guntur'},
