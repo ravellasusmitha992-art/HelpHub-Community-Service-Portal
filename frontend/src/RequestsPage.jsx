@@ -1,11 +1,10 @@
 import React,{useState} from 'react';
 import RequestEditor from './RequestEditor.jsx';
-import {filterRequests} from './recordFilters.js';
+import {defaultRequestFilters, filterRequests} from './recordFilters.js';
 import {Status} from './OverviewContent.jsx';
 
 const categories=['Food','Clothes','Medical','Education','Emergency','Other'];
 const priorities=['LOW','MEDIUM','HIGH'];
-const defaultFilters={query:'',category:'ALL',priority:'ALL',status:'ALL',location:'',start:'',end:''};
 export function RaiseRequest({onSubmit,busy}){
   const [form,setForm]=useState({category:'Food',description:'',location:'',priority:'MEDIUM'});
   const change=e=>setForm(v=>({...v,[e.target.name]:e.target.value}));
@@ -19,13 +18,14 @@ export function RaiseRequest({onSubmit,busy}){
   </section>;
 }
 export default function RequestsPage({role,requests,volunteers,loading,onEdit,onCancel,onStatus,onAssign,busy}){
-  const [filters,setFilters]=useState(defaultFilters),[choices,setChoices]=useState({});
+  const [filters,setFilters]=useState(defaultRequestFilters),[choices,setChoices]=useState({});
   const matching=filterRequests(requests,filters),change=e=>setFilters(v=>({...v,[e.target.name]:e.target.value}));
   const isNgo=role==='NGO',isAdmin=role==='ADMIN';
-  return <section className="panel"><div className="panel-heading"><div><h2>{role==='USER'?'My help requests':'Community help requests'}</h2><p>{matching.length} of {requests.length} requests</p></div><button className="secondary" onClick={()=>setFilters(defaultFilters)}>Reset filters</button></div>
+  return <section className="panel"><div className="panel-heading"><div><h2>{role==='USER'?'My help requests':'Community help requests'}</h2><p>{matching.length} of {requests.length} requests</p></div><button className="secondary" onClick={()=>setFilters(defaultRequestFilters)}>Reset filters</button></div>
     <div className="filter-toolbar"><label>Search<input type="search" name="query" value={filters.query} placeholder="Find community requests…" onChange={change}/></label><label>Status<select name="status" value={filters.status} onChange={change}>{['ALL','PENDING','APPROVED','COMPLETED','REJECTED','CANCELLED'].map(x=><option value={x} key={x}>{x==='ALL'?'All statuses':x}</option>)}</select></label>
       <label>Category<select name="category" value={filters.category} onChange={change}><option value="ALL">All categories</option>{categories.map(x=><option key={x}>{x}</option>)}</select></label><label>Priority<select name="priority" value={filters.priority} onChange={change}><option value="ALL">All priorities</option>{priorities.map(x=><option key={x}>{x}</option>)}</select></label><label>Location<input name="location" value={filters.location} onChange={change}/></label>
       <label>From<input type="date" name="start" value={filters.start} onChange={change}/></label><label>To<input type="date" name="end" value={filters.end} min={filters.start||undefined} onChange={change}/></label>
+      <label>Sort<select name="sort" value={filters.sort} onChange={change}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
     </div>
     {filters.start&&filters.end&&filters.start>filters.end&&<p className="error" role="alert">End date must not precede the start date.</p>}
     {loading?<p role="status">Loading requests…</p>:matching.length===0?<div className="empty-state"><strong>No matching requests</strong><p>Requests will be shown here when available.</p></div>:matching.map(row=>{
