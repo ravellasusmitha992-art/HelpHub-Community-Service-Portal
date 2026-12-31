@@ -1,8 +1,8 @@
 import React from 'react';
 import {completedVolunteerTasks,serviceSummary,volunteerCsv} from './volunteerHistory.js';
 
-export default function VolunteerActivity({tasks,email,exportEnabled=false}){
-  const rows=completedVolunteerTasks(tasks,email),summary=serviceSummary(rows);
+export default function VolunteerActivity({tasks,email,exportEnabled=false,hoursSort='none'}){
+  const rows=completedVolunteerTasks(tasks,email,hoursSort),summary=serviceSummary(rows);
   function download(){
     const href=URL.createObjectURL(new Blob([volunteerCsv(rows)],{type:'text/csv;charset=utf-8'}));
     const link=document.createElement('a');link.href=href;link.download='helphub-volunteer-history.csv';
